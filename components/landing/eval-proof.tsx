@@ -25,13 +25,19 @@ function EvalProof() {
           >
             <dt className="mt-2.5 text-ink-2">{stat.caption}</dt>
             <dd className="font-serif text-[56px] leading-[56px]">
-              {stat.before && (
+              {stat.before ? (
                 <>
-                  <s className="text-[36px] text-ink-3 decoration-2">{stat.before}</s>
-                  <span className="sr-only">, now</span>{" "}
+                  <span className="sr-only">
+                    {stat.after}, down from {stat.before}
+                  </span>
+                  <span aria-hidden>
+                    <s className="text-[36px] text-ink-3 decoration-2">{stat.before}</s>{" "}
+                    {stat.after}
+                  </span>
                 </>
+              ) : (
+                stat.after
               )}
-              {stat.after}
             </dd>
           </div>
         ))}

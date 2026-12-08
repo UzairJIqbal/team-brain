@@ -19,10 +19,10 @@ const navItem = "font-medium text-ink-2 transition-colors hover:text-foreground"
 /** Public top nav: brand, section links, Sign in and the one amber action. */
 function SiteNav() {
   return (
-    <header className="flex h-18 items-center gap-4 md:gap-7">
+    <header className="flex h-18 items-center gap-2.5 whitespace-nowrap sm:gap-4 md:gap-7">
       <Link
         href="/"
-        className="flex items-center gap-2.5 font-serif text-[24px] leading-none text-foreground"
+        className="flex shrink-0 items-center gap-2 font-serif text-[20px] leading-none text-foreground sm:gap-2.5 sm:text-[24px]"
       >
         <Logo />
         Team Brain
@@ -41,11 +41,14 @@ function SiteNav() {
           GitHub
         </a>
       </nav>
-      <span className="grow" />
-      <Link href={landingLinks.signIn} className={cn(navItem, "hidden sm:inline")}>
+      <Link href={landingLinks.signIn} className={cn(navItem, "ml-auto")}>
         Sign in
       </Link>
-      <Link href={landingLinks.signUp} className={buttonVariants()}>
+      {/* Smaller below sm so Sign in still fits beside it on phones. */}
+      <Link
+        href={landingLinks.signUp}
+        className={cn(buttonVariants({ size: "sm" }), "sm:h-8 sm:px-3 sm:text-sm")}
+      >
         Create a team brain
       </Link>
     </header>

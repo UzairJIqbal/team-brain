@@ -56,7 +56,7 @@ Out of scope: Clerk sign-in/sign-up, the eval page, docs pages, any Convex data.
    - "See the eval" → `#eval`.
 6. **Sample data stays labelled.** The dashed label is kept verbatim, as `design-system.md` requires.
 7. **Mobile (< `lg`, 1024px):**
-   - nav: hide the four text links below `md`; keep logo, Sign in, primary button.
+   - nav: hide the four text links below `md`; keep logo, Sign in, primary button. Below `sm` the primary button uses the `sm` size and the brand drops to 20px, so Sign in still fits beside it down to 340px.
    - hero: single column; headline scales to ~48px (`clamp`); story becomes a normal vertical stack (terminal, note, card, note, terminal) with no absolute positioning, card still slightly tilted, full width up to 360px.
    - proof and how: one column; proof cells get bottom borders instead of right borders.
    - 16px side gutter on phones, no horizontal page scroll.
