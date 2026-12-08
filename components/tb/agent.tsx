@@ -15,10 +15,13 @@ const agentMeta: Record<AgentKind, { initial: string; className: string }> = {
 function AgentMark({
   kind,
   revoked = false,
+  initials,
   className,
 }: {
   kind: AgentKind
   revoked?: boolean
+  /** Overrides the single-letter mark, e.g. "CC" on the landing page. */
+  initials?: string
   className?: string
 }) {
   const meta = agentMeta[kind]
@@ -31,7 +34,7 @@ function AgentMark({
         className
       )}
     >
-      {meta.initial}
+      {initials ?? meta.initial}
     </span>
   )
 }
