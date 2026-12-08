@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.qbox{display:flex;gap:10px;align-items:center;border:1px solid var(--line2);border-radius:var(--r-md);background:var(--surface);padding:10px 12px;box-shadow:0 0 0 4px var(--accent-tint);border-color:var(--accent)}
+.res{display:grid;grid-template-columns:44px 1fr 150px;gap:16px;padding:16px;border-bottom:1px solid var(--line);align-items:start}
+.res:last-child{border-bottom:0}
+.rank{font-family:Martian;font-size:13px;color:var(--ink3);padding-top:2px}
+.score{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.bar{width:120px;height:6px;background:var(--sunken);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.match{display:flex;gap:4px}
+.mt{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--ink2);font-family:Martian}
+.mt.on{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-tint)}
+.json{background:var(--sunken);border:1px solid var(--line);color:#E6E8EB;border-radius:var(--r-md);padding:14px 16px;font-family:Martian;font-size:12px;line-height:18px;white-space:pre;overflow:hidden}
+.json .k{color:#7FD4C3}.json .s{color:#F2C66D}.json .n{color:#F59E8B}
+mark{background:rgba(244,183,64,.22);color:#F7C764;border-radius:2px;padding:0 1px}
+</style></head><body>
+<div class="shell"><div class="topnav"><div class="brand"><span class="logo"></span>Team Brain</div><span class="teamsw"><span class="av">AC</span>Acme web ⌄</span><nav class="tabs2"><a class="">Memories</a><a class="on">Recall</a><a class="">Agents and keys</a><a class="">Connect</a><a class="">Eval</a></nav><span class="grow"></span><div class="search" style="width:260px">Search memories<span class="grow"></span><span class="kbd">⌘K</span></div><span class="live"><i></i>Live</span><span class="uav">UJ</span></div>
+<main class="main">
+<div class="content">
+ <div><h1>Recall playground</h1><p class="muted" style="margin-top:4px">See exactly what an agent gets back before it starts a task. Same search the MCP <span class="mono small">recall</span> tool runs.</p></div>
+ <div style="display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start">
+  <div class="stack gap16">
+   <div class="qbox"><span class="faint">⌕</span><span class="grow" style="font-size:15px">add Clerk organizations to the Convex auth config</span><span class="kbd">↵</span></div>
+   <div class="flex gap8 wrap"><span class="chip">Repo <b class="mono">acme/web</b></span><span class="chip">Types: all</span><span class="chip">Limit <b class="num">5</b></span><span class="grow"></span><span class="small faint num">4 results in 182 ms</span></div>
+   <div class="panel">
+    <div class="res"><span class="rank">#1</span>
+     <div class="stack gap8"><div class="flex gap8"><span class="badge t-gotcha">Gotcha</span><b>Clerk org id is missing from the Convex token by default</b></div>
+      <div class="small muted">Add <mark>org_id</mark> to the "convex" JWT template, or getUserIdentity() has no orgId claim.</div>
+      <div class="flex gap8"><span class="chip"><span class="agent"><span class="dot a-cc">C</span>Claude Code</span></span><span class="chip mono">session 7f2c</span><span class="xs faint">3m ago</span></div></div>
+     <div class="score"><span class="mono small num">0.91</span><span class="bar"><i style="width:91%"></i></span><span class="match"><span class="mt on">vector</span><span class="mt on">text</span></span></div></div>
+    <div class="res"><span class="rank">#2</span>
+     <div class="stack gap8"><div class="flex gap8"><span class="badge t-decision">Decision</span><b>Teams are Clerk organizations, never a custom table</b></div>
+      <div class="small muted">orgId comes from the token on the server. The client never sends it.</div>
+      <div class="flex gap8"><span class="chip"><span class="agent"><span class="dot a-gb">G</span>Grok Build</span></span><span class="chip mono">commit 2c1f8aa</span><span class="xs faint">Dec 4</span></div></div>
+     <div class="score"><span class="mono small num">0.84</span><span class="bar"><i style="width:84%"></i></span><span class="match"><span class="mt on">vector</span><span class="mt">text</span></span></div></div>
+    <div class="res"><span class="rank">#3</span>
+     <div class="stack gap8"><div class="flex gap8"><span class="badge t-failed">Failed approach</span><b>Passing orgId as a function argument</b></div>
+      <div class="small muted">Any caller could read another team. Reverted in favor of reading it from <mark>ctx.auth</mark>.</div>
+      <div class="flex gap8"><span class="chip"><span class="agent"><span class="dot a-cx">C</span>Codex</span></span><span class="chip mono">commit 77b0e12</span><span class="xs faint">Dec 3</span></div></div>
+     <div class="score"><span class="mono small num">0.77</span><span class="bar"><i style="width:77%"></i></span><span class="match"><span class="mt on">vector</span><span class="mt on">text</span></span></div></div>
+    <div class="res"><span class="rank">#4</span>
+     <div class="stack gap8"><div class="flex gap8"><span class="badge t-gotcha">Gotcha</span><b>Vercel preview URLs need their own Clerk allowed origin</b></div>
+      <div class="small muted">Sign-in loops on preview deploys until the wildcard origin is added in Clerk.</div></div>
+     <div class="score"><span class="mono small num">0.58</span><span class="bar"><i style="width:58%"></i></span><span class="match"><span class="mt">vector</span><span class="mt on">text</span></span></div></div>
+   </div>
+   <p class="xs faint">Superseded memories are never returned. 1 match was hidden because a newer memory replaced it.</p>
+  </div>
+  <div class="stack gap12">
+   <div class="flex between"><h3>What the agent receives</h3><div class="seg"><span class="on">JSON</span><span>Text</span></div></div>
+   <div class="json">{
+  <span class="k">"results"</span>: [
+    {
+      <span class="k">"id"</span>: <span class="s">"mem_8k2f…"</span>,
+      <span class="k">"type"</span>: <span class="s">"gotcha"</span>,
+      <span class="k">"title"</span>: <span class="s">"Clerk org id is missing…"</span>,
+      <span class="k">"body"</span>: <span class="s">"Add org_id to the…"</span>,
+      <span class="k">"by"</span>: <span class="s">"Claude Code on Uzair's Mac"</span>,
+      <span class="k">"session"</span>: <span class="s">"7f2c"</span>,
+      <span class="k">"score"</span>: <span class="n">0.91</span>
+    },
+    <span class="c" style="color:#8B919C">… 3 more</span>
+  ],
+  <span class="k">"took_ms"</span>: <span class="n">182</span>
+}</div>
+   <div class="panel" style="padding:14px 16px" class="stack gap8"><div class="small"><b class="num">612</b> tokens added to the agent's context</div><div class="xs faint" style="margin-top:4px">Bodies are trimmed to 280 characters. Raise the limit in the tool call if an agent needs more.</div></div>
+  </div>
+ </div>
+</div>
+</main></div></body></html>

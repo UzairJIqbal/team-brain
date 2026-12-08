@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.steps{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+.step{display:grid;grid-template-columns:28px 1fr;gap:14px;padding:20px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.sn{width:24px;height:24px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--ink2);background:var(--surface)}
+.sn.done{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs span{padding:8px 12px;font-weight:500;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs span.on{color:var(--ink);border-color:var(--ink)}
+.wait{display:flex;align-items:center;gap:10px;padding:12px;border:1px dashed var(--line2);border-radius:var(--r-sm);background:var(--raised)}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent)}
+.ok{display:flex;gap:10px;padding:12px;border-radius:var(--r-sm);background:var(--accent-tint);color:var(--accent-ink)}
+</style></head><body>
+<div class="shell"><div class="topnav"><div class="brand"><span class="logo"></span>Team Brain</div><span class="teamsw"><span class="av">AC</span>Acme web ⌄</span><nav class="tabs2"><a class="">Memories</a><a class="">Recall</a><a class="">Agents and keys</a><a class="on">Connect</a><a class="">Eval</a></nav><span class="grow"></span><div class="search" style="width:260px">Search memories<span class="grow"></span><span class="kbd">⌘K</span></div><span class="live"><i></i>Live</span><span class="uav">UJ</span></div>
+<main class="main">
+<div class="content">
+ <div><h1>Connect an agent</h1><p class="muted" style="margin-top:4px">Three steps. Most agents are connected in under two minutes.</p></div>
+ <div class="steps">
+  <div class="panel">
+   <div class="step"><span class="sn done">✓</span><div class="stack gap4"><h3>Create a key for this agent</h3><p class="small muted">Key <span class="mono">tb_live_c0Pe…</span> for <b>Grok Build on Sara's laptop</b>.</p></div></div>
+   <div class="step"><span class="sn">2</span><div>
+    <h3 style="margin-bottom:12px">Add Team Brain to your agent</h3>
+    <div class="tabs"><span class="on">Claude Code</span><span>Codex</span><span>Grok Build <span class="faint xs">(was Cursor)</span></span><span>VS Code</span><span>Other</span></div>
+    <p class="small muted" style="margin-bottom:10px">Run this once in your project folder. It adds Team Brain for this repo only.</p>
+    <div class="code"><span class="copy">Copy</span><span class="k">claude</span> mcp add --transport http team-brain \
+  <span class="s">https://teambrain.app/api/mcp</span> \
+  --header <span class="s">"Authorization: Bearer $TEAM_BRAIN_KEY"</span></div>
+    <p class="small muted" style="margin:16px 0 10px">Then paste this into your repo's <span class="mono">AGENTS.md</span>, so agents know when to use it:</p>
+    <div class="code" style="background:#1B1E23"><span class="copy">Copy</span><span class="c">## Team memory</span>
+Before you start a task, call <span class="k">recall</span> with the task in one line.
+After a failed attempt, a decision, or a surprise,
+call <span class="k">remember</span> with the right type.</div>
+   </div></div>
+   <div class="step"><span class="sn">3</span><div class="stack gap12">
+    <h3>Check the connection</h3>
+    <p class="small muted">Ask your agent: <span class="mono" style="color:var(--ink)">"Use Team Brain to recall what we know about auth."</span></p>
+    <div class="wait"><span class="spin"></span><span class="small">Waiting for the first call from <b>Grok Build on Sara's laptop</b></span><span class="grow"></span><span class="xs faint">This page updates on its own</span></div>
+    <div class="ok"><b>✓</b><div class="small"><b>Connected.</b> Grok Build called <span class="mono">recall</span> and got 4 memories back. <u>See them in the feed</u></div></div>
+   </div></div>
+  </div>
+  <div class="stack gap12">
+   <div class="panel" style="padding:16px" ><h3>Not working?</h3>
+    <ul class="small muted" style="margin:10px 0 0 18px;display:flex;flex-direction:column;gap:8px">
+     <li><b style="color:var(--ink)">401 from Team Brain:</b> the key is wrong or revoked. Create a new one.</li>
+     <li><b style="color:var(--ink)">Tool not listed:</b> restart the agent, then run <span class="mono">/mcp</span> in Claude Code.</li>
+     <li><b style="color:var(--ink)">Nothing in the feed:</b> the agent connected but has not called a tool yet. Give it a task.</li>
+    </ul></div>
+   <div class="panel" style="padding:16px"><h3>What agents can do</h3>
+    <div class="stack gap8" style="margin-top:10px">
+     <div class="flex between small"><span class="mono">remember</span><span class="faint">save a memory</span></div>
+     <div class="flex between small"><span class="mono">recall</span><span class="faint">find relevant memories</span></div>
+     <div class="flex between small"><span class="mono">list_decisions</span><span class="faint">active decisions for a repo</span></div>
+     <div class="flex between small"><span class="mono">supersede</span><span class="faint">replace an old memory</span></div>
+    </div>
+    <p class="xs faint" style="margin-top:12px">Agents can never delete. Only people can, from this dashboard.</p></div>
+  </div>
+ </div>
+</div>
+</main></div></body></html>

@@ -1,0 +1,57 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+.big{font-size:44px;line-height:48px;font-weight:600;letter-spacing:-.02em}
+.bars{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.brow{display:grid;grid-template-columns:120px 1fr 56px;align-items:center;gap:12px}
+.track{height:28px;background:var(--sunken);border-radius:5px;position:relative}
+.fill{height:100%;border-radius:5px}
+.err{position:absolute;top:50%;height:2px;background:var(--ink);transform:translateY(-50%)}
+.err:before,.err:after{content:"";position:absolute;top:-5px;width:2px;height:12px;background:var(--ink)}
+.err:before{left:0}.err:after{right:0}
+.stat{padding:16px;border-right:1px solid var(--line)}.stat:last-child{border-right:0}
+.tcols{grid-template-columns:70px 1.6fr 1fr 110px 110px;column-gap:12px}
+.pass{color:var(--accent-ink);font-weight:500}.fail{color:var(--failed);font-weight:500}
+.sample{display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:3px 8px;border-radius:5px;background:var(--accent-tint);color:#F7C764;font-weight:500}
+</style></head><body>
+<div class="shell"><div class="topnav"><div class="brand"><span class="logo"></span>Team Brain</div><span class="teamsw"><span class="av">AC</span>Acme web ⌄</span><nav class="tabs2"><a class="">Memories</a><a class="">Recall</a><a class="">Agents and keys</a><a class="">Connect</a><a class="on">Eval</a></nav><span class="grow"></span><div class="search" style="width:260px">Search memories<span class="grow"></span><span class="kbd">⌘K</span></div><span class="live"><i></i>Live</span><span class="uav">UJ</span></div>
+<main class="main">
+<div class="content">
+ <div class="flex between"><div><h1>Eval results</h1><p class="muted" style="margin-top:4px">Does Team Brain stop agents from repeating mistakes? Same 40 tasks, run with and without memory.</p></div><div class="flex gap8"><span class="sample">Sample data: replace with your real run</span><button class="btn">Download report</button></div></div>
+ <div class="hero">
+  <div class="panel" style="padding:20px">
+   <p class="small muted">Repeated mistakes</p>
+   <div class="flex gap12" style="margin:6px 0 4px;align-items:baseline"><span class="big num">18 → 6</span><span class="muted">out of 40 tasks</span></div>
+   <p class="small" style="color:var(--accent-ink)"><b>12 fewer repeated mistakes with memory.</b> <span class="muted">This is very unlikely to be luck (p = 0.003).</span></p>
+   <div class="bars">
+    <div class="brow"><span class="small">Without memory</span><div class="track"><div class="fill" style="width:45%;background:#B9BEC6"></div><span class="err" style="left:33%;width:24%"></span></div><span class="mono small num">45%</span></div>
+    <div class="brow"><span class="small"><b>With Team Brain</b></span><div class="track"><div class="fill" style="width:15%;background:var(--accent)"></div><span class="err" style="left:7%;width:16%"></span></div><span class="mono small num">15%</span></div>
+   </div>
+   <p class="xs faint" style="margin-top:10px">Lines show the 95% range. Lower is better.</p>
+  </div>
+  <div class="panel">
+   <div class="panel-h"><h3>How the 40 tasks changed</h3></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr">
+    <div class="stat"><div class="big num" style="font-size:32px;color:var(--accent-ink)">13</div><div class="small muted">fixed by memory<br><span class="xs faint">failed without, passed with</span></div></div>
+    <div class="stat"><div class="big num" style="font-size:32px;color:var(--failed)">1</div><div class="small muted">hurt by memory<br><span class="xs faint">passed without, failed with</span></div></div>
+   </div>
+   <div class="sep"></div>
+   <div style="padding:14px 16px" class="stack gap8 small">
+    <div class="flex between"><span class="muted">Test</span><span class="mono">McNemar, paired</span></div>
+    <div class="flex between"><span class="muted">Model and settings</span><span class="mono">same for both runs</span></div>
+    <div class="flex between"><span class="muted">Task set</span><span class="mono">frozen Dec 20, v1</span></div>
+    <div class="flex between"><span class="muted">Scored by</span><span>automatic checks (36), LLM judge (4)</span></div>
+   </div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="panel-h"><h3>Every task</h3><div class="seg" style="margin-left:12px"><span class="on">All 40</span><span>Fixed 13</span><span>Hurt 1</span><span>Same 26</span></div></div>
+  <div class="th tcols"><span>Task</span><span>Mistake it could repeat</span><span>Memory recalled</span><span>Without</span><span>With</span></div>
+  <div class="rows">
+   <div class="row tcols"><span class="mono small">T07</span><span class="small">Imports next/font inside proxy.ts</span><span><span class="badge t-failed">Failed approach</span></span><span class="fail small">✕ repeated</span><span class="pass small">✓ avoided</span></div>
+   <div class="row tcols"><span class="mono small">T12</span><span class="small">Stores price as a float</span><span><span class="badge t-convention">Convention</span></span><span class="fail small">✕ repeated</span><span class="pass small">✓ avoided</span></div>
+   <div class="row tcols"><span class="mono small">T19</span><span class="small">Reads orgId from the client</span><span><span class="badge t-failed">Failed approach</span></span><span class="fail small">✕ repeated</span><span class="pass small">✓ avoided</span></div>
+   <div class="row tcols"><span class="mono small">T23</span><span class="small">Runs vector search in a query</span><span><span class="badge t-gotcha">Gotcha</span></span><span class="pass small">✓ avoided</span><span class="fail small">✕ repeated</span></div>
+  </div>
+ </div>
+</div>
+</main></div></body></html>

@@ -1,26 +1,293 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Team Brain design system v2, "the card catalog". Source of truth:
+ * design/design-system.md, exact values from design/html/tb.css (the v2
+ * overrides at the end win). Dark only: a navy room, one amber lamp, and every
+ * memory is a paper index card.
+ */
 
 @theme inline {
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-martian-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-heading: var(--font-serif);
+
+  /* shadcn roles */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Room, surfaces, ink and lines */
+  --color-room: var(--room);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+
+  /* The lamp: the only action colour. Not shadcn's --accent, which is the hover wash. */
+  --color-lamp: var(--lamp);
+  --color-lamp-ink: var(--lamp-ink);
+  --color-lamp-tint: var(--lamp-tint);
+  --color-on-lamp: var(--on-lamp);
+  --color-on-danger: var(--on-danger);
+  --color-overlay: var(--overlay);
+
+  /* The four memory types */
+  --color-decision: var(--decision);
+  --color-decision-tint: var(--decision-tint);
+  --color-failed: var(--failed);
+  --color-failed-tint: var(--failed-tint);
+  --color-convention: var(--convention);
+  --color-convention-tint: var(--convention-tint);
+  --color-gotcha: var(--gotcha);
+  --color-gotcha-tint: var(--gotcha-tint);
+  --color-on-type: var(--on-type);
+
+  /* Index card paper */
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-ink-2: var(--paper-ink-2);
+  --color-paper-chip: var(--paper-chip);
+  --color-paper-chip-ink: var(--paper-chip-ink);
+  --color-paper-muted: var(--paper-muted);
+  --color-rule: var(--rule);
+  --color-redline: var(--redline);
+
+  /* Code block */
+  --color-code-foreground: var(--code-foreground);
+  --color-code-keyword: var(--code-keyword);
+  --color-code-string: var(--code-string);
+  --color-code-comment: var(--code-comment);
+
+  /* Agent marks */
+  --color-agent-claude-code: var(--agent-claude-code);
+  --color-agent-codex: var(--agent-codex);
+  --color-agent-codex-ink: var(--agent-codex-ink);
+  --color-agent-grok-build: var(--agent-grok-build);
+
+  /* Radius 6 / 10 / 14: controls, panels, modals. Chips 4. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+  --radius-3xl: 14px;
+  --radius-4xl: 9999px;
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-modal: 14px;
+  --radius-card: 3px 10px 10px 10px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-pop: 0 20px 50px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-lg: var(--shadow-pop);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.4) inset, 0 10px 24px -14px rgb(0 0 0 / 0.7);
+}
+
+:root {
+  color-scheme: dark;
+
+  --room: #0d1524;
+  --surface: #131d30;
+  --raised: #182439;
+  --sunken: #0a111d;
+  --ink: #edf1f7;
+  --ink-2: #b4becd;
+  --ink-3: #8693a7;
+  --line: #22304a;
+  --line-2: #33455f;
+  --lamp: #f4b740;
+  --lamp-ink: #f7c764;
+  --lamp-tint: rgb(244 183 64 / 0.14);
+  --on-lamp: #1a1406;
+  --on-danger: #2a0d08;
+  --overlay: rgb(5 9 16 / 0.62);
+  --decision: #8ec1ff;
+  --decision-tint: rgb(142 193 255 / 0.14);
+  --failed: #ff8b7b;
+  --failed-tint: rgb(255 139 123 / 0.15);
+  --convention: #74d9ae;
+  --convention-tint: rgb(116 217 174 / 0.14);
+  --gotcha: #c3a8ff;
+  --gotcha-tint: rgb(195 168 255 / 0.15);
+  --on-type: #10161f;
+  --paper: #f4f1ea;
+  --paper-ink: #1b2233;
+  --paper-ink-2: #2b3346;
+  --paper-chip: rgb(27 34 51 / 0.07);
+  --paper-chip-ink: #3a4358;
+  --paper-muted: #6b7487; /* 4.16:1 on paper, kept as designed for the small time label */
+  --rule: #c9d6ea;
+  --redline: #e0675a;
+  --code-foreground: #dce3ee;
+  --code-keyword: #f7c764;
+  --code-string: #9fd8ff;
+  --code-comment: #8b919c;
+  --agent-claude-code: #d9774b;
+  --agent-codex: #e9edf3;
+  --agent-codex-ink: #0d1524;
+  --agent-grok-build: #5b6f94;
+
+  --background: var(--room);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--lamp);
+  --primary-foreground: var(--on-lamp);
+  --secondary: var(--raised);
+  --secondary-foreground: var(--ink);
+  --muted: var(--raised);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--raised);
+  --accent-foreground: var(--ink);
+  --destructive: var(--failed);
+  --border: var(--line);
+  --input: var(--line-2);
+  --ring: var(--lamp);
+  --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-size: 14px;
+    line-height: 20px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Type scale. Utilities, not --text-* keys, so cn() never mistakes them for colors. */
+@utility type-display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(40px, 3vw + 24px, 60px);
+  line-height: 1.04;
+}
+@utility type-h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 42px;
+  line-height: 46px;
+  letter-spacing: -0.01em;
+}
+@utility type-h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 32px;
+}
+@utility type-day {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 24px;
+  color: var(--ink-3);
+}
+@utility type-h3 {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+@utility type-body {
+  font-size: 14px;
+  line-height: 20px;
+}
+@utility type-small {
+  font-size: 13px;
+  line-height: 18px;
+}
+@utility type-xs {
+  font-size: 12px;
+  line-height: 16px;
+}
+@utility type-data {
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+}
+
+/*
+ * The index card's paper: a plain band for the title, then ruled lines every
+ * 24px from 46px down. The red rule sits on the band's bottom edge.
+ */
+@utility paper-ruled {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--paper), var(--paper)),
+    repeating-linear-gradient(transparent 0 23px, var(--rule) 23px 24px);
+  background-size: 100% 46px, 100% 100%;
+  background-repeat: no-repeat, repeat;
+  background-position: 0 0, 0 46px;
+}
+
+/*
+ * Focus: 2px amber outline, 2px offset, on every interactive element, fields included.
+ * Unlayered so it beats the components' outline-none, and it cancels their ring shadow.
+ */
+:is(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex="-1"]),
+    [role="button"],
+    [role="tab"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"],
+    [role="combobox"],
+    [role="menuitem"]
+  ):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+/* Preset the outline color so a transition never fades focus in from currentColor. Layered so outline-* utilities still win. */
+@layer base {
+  button,
+  input,
+  select,
+  textarea,
+  a[href],
+  [role] {
+    outline-color: var(--ring);
+  }
 }

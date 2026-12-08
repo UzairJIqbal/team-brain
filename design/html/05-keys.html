@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.kcols{grid-template-columns:1.4fr 1fr 1fr 1fr 40px;column-gap:12px}
+.revoked{color:var(--ink3)}
+.reveal{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px;background:var(--raised)}
+.warn{display:flex;gap:10px;padding:10px 12px;border-radius:var(--r-sm);background:var(--accent-tint);color:#F7C764;font-size:13px}
+</style></head><body>
+<div class="shell"><div class="topnav"><div class="brand"><span class="logo"></span>Team Brain</div><span class="teamsw"><span class="av">AC</span>Acme web ⌄</span><nav class="tabs2"><a class="">Memories</a><a class="">Recall</a><a class="on">Agents and keys</a><a class="">Connect</a><a class="">Eval</a></nav><span class="grow"></span><div class="search" style="width:260px">Search memories<span class="grow"></span><span class="kbd">⌘K</span></div><span class="live"><i></i>Live</span><span class="uav">UJ</span></div>
+<main class="main">
+<div class="content" style="position:relative">
+ <div class="flex between"><div><h1>Agents and keys</h1><p class="muted" style="margin-top:4px">Each agent gets its own key. Revoke one and only that agent loses access.</p></div><button class="btn primary">+ New agent key</button></div>
+ <div class="panel">
+  <div class="th kcols"><span>Agent</span><span>Key</span><span>Last used</span><span>Created by</span><span></span></div>
+  <div class="rows">
+   <div class="row kcols"><span class="agent" style="color:var(--ink)"><span class="dot a-cc">C</span>Claude Code on Uzair's Mac</span><span class="mono small">tb_live_9fK2…</span><span class="small num">1 min ago</span><span class="small muted">Uzair J.</span><span class="faint">⋯</span></div>
+   <div class="row kcols"><span class="agent" style="color:var(--ink)"><span class="dot a-cx">C</span>Codex on CI runner</span><span class="mono small">tb_live_Q71a…</span><span class="small num">4 min ago</span><span class="small muted">Uzair J.</span><span class="faint">⋯</span></div>
+   <div class="row kcols"><span class="agent" style="color:var(--ink)"><span class="dot a-gb">G</span>Grok Build on Sara's laptop</span><span class="mono small">tb_live_c0Pe…</span><span class="small num">42 min ago</span><span class="small muted">Sara K.</span><span class="faint">⋯</span></div>
+   <div class="row kcols revoked"><span class="agent"><span class="dot" style="background:#B9BEC6">C</span><span style="text-decoration:line-through">Claude Code on old laptop</span></span><span class="mono small">tb_live_m3Xd…</span><span class="small">Never again</span><span class="small"><span class="badge t-neutral">Revoked Dec 6</span></span><span></span></div>
+  </div>
+ </div>
+ <p class="small faint">Keys are stored as a SHA-256 hash. Team Brain cannot show a key again after you close the dialog.</p>
+ <div class="overlay" style="position:fixed;left:0"></div>
+ <div class="modal" style="position:fixed;left:calc(50% - 260px);top:150px;width:520px">
+  <div style="padding:20px 20px 0" class="stack gap4"><h2>Copy your new key</h2><p class="muted small">Key for <b style="color:var(--ink)">Grok Build on Sara's laptop</b> is ready.</p></div>
+  <div style="padding:16px 20px" class="stack gap12">
+   <div class="reveal"><span class="mono grow" style="font-size:13px">tb_live_c0PeR8vXn2LqT6wY4hJm9sKd3FbZ</span><button class="btn sm accent">Copy</button></div>
+   <div class="warn"><b>!</b><span>Save it now in your password manager or the agent's config. You won't be able to see it again.</span></div>
+   <div><span class="label">Where did you save it? <span class="faint" style="font-weight:400">Optional, only for your team</span></span><div class="input faint">e.g. 1Password, "Team Brain keys" vault</div></div>
+  </div>
+  <div class="flex gap8" style="padding:14px 20px;border-top:1px solid var(--line);justify-content:flex-end"><button class="btn">Connect this agent</button><button class="btn primary">I saved the key</button></div>
+ </div>
+</div>
+</main></div></body></html>

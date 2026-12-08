@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.kcols{grid-template-columns:1.4fr 1fr 1fr 1fr 40px;column-gap:12px}
+.revoked{color:var(--ink3)}
+.reveal{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px;background:var(--raised)}
+.warn{display:flex;gap:10px;padding:10px 12px;border-radius:var(--r-sm);background:var(--accent-tint);color:#F7C764;font-size:13px}
+</style></head><body>
+<div class="shell"><div class="topnav"><div class="brand"><span class="logo"></span>Team Brain</div><span class="teamsw"><span class="av">AC</span>Acme web ⌄</span><nav class="tabs2"><a class="">Memories</a><a class="">Recall</a><a class="on">Agents and keys</a><a class="">Connect</a><a class="">Eval</a></nav><span class="grow"></span><div class="search" style="width:260px">Search memories<span class="grow"></span><span class="kbd">⌘K</span></div><span class="live"><i></i>Live</span><span class="uav">UJ</span></div>
+<main class="main">
+<div class="content" style="position:relative">
+ <div class="flex between"><div><h1>Agents and keys</h1><p class="muted" style="margin-top:4px">Each agent gets its own key. Revoke one and only that agent loses access.</p></div><button class="btn primary">+ New agent key</button></div>
+ <div class="panel">
+  <div class="th kcols"><span>Agent</span><span>Key</span><span>Last used</span><span>Created by</span><span></span></div>
+  <div class="rows">
+   <div class="row kcols"><span class="agent" style="color:var(--ink)"><span class="dot a-cc">C</span>Claude Code on Uzair's Mac</span><span class="mono small">tb_live_9fK2…</span><span class="small num">1 min ago</span><span class="small muted">Uzair J.</span><span class="faint">⋯</span></div>
+   <div class="row kcols"><span class="agent" style="color:var(--ink)"><span class="dot a-cx">C</span>Codex on CI runner</span><span class="mono small">tb_live_Q71a…</span><span class="small num">4 min ago</span><span class="small muted">Uzair J.</span><span class="faint">⋯</span></div>
+   <div class="row kcols"><span class="agent" style="color:var(--ink)"><span class="dot a-gb">G</span>Grok Build on Sara's laptop</span><span class="mono small">tb_live_c0Pe…</span><span class="small num">42 min ago</span><span class="small muted">Sara K.</span><span class="faint">⋯</span></div>
+   <div class="row kcols revoked"><span class="agent"><span class="dot" style="background:#B9BEC6">C</span><span style="text-decoration:line-through">Claude Code on old laptop</span></span><span class="mono small">tb_live_m3Xd…</span><span class="small">Never again</span><span class="small"><span class="badge t-neutral">Revoked Dec 6</span></span><span></span></div>
+  </div>
+ </div>
+ <p class="small faint">Keys are stored as a SHA-256 hash. Team Brain cannot show a key again after you close the dialog.</p>
+ </div>
+</main></div></body></html>

@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+body{background:radial-gradient(900px 500px at 75% 0%,rgba(244,183,64,.08),transparent 60%),var(--bg)}
+.ln{max-width:1240px;margin:0 auto;padding:0 40px}
+.lnav{display:flex;align-items:center;gap:28px;height:72px}
+.lnav .brand{font-family:ISerif;font-size:24px;font-weight:400;padding:0}
+.lnav a{color:var(--ink2);text-decoration:none;font-weight:500}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;padding:64px 0 56px}
+.eyebrow{font-family:Martian;font-size:11px;letter-spacing:.08em;color:var(--accent-ink);text-transform:uppercase}
+.big{font-family:ISerif;font-weight:400;font-size:76px;line-height:76px;letter-spacing:-.02em;margin:18px 0 22px}
+.big em{color:var(--accent-ink)}
+.lead{font-size:18px;line-height:28px;color:var(--ink2);max-width:520px}
+.story{position:relative;height:430px}
+.term{position:absolute;width:330px;background:var(--sunken);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-family:Martian;font-size:11px;line-height:19px;color:#C8D1DE;white-space:pre-wrap}
+.term .h{display:flex;gap:8px;align-items:center;font-family:ISans;font-size:12px;color:var(--ink3);margin-bottom:8px}
+.term .y{color:#F7C764}.term .g{color:#74D9AE}.term .r{color:#FF8B7B}
+.arrow{position:absolute;font-family:ISerif;font-style:italic;font-size:18px;color:var(--ink3)}
+.proof{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:8px}
+.proof>div{padding:28px 28px 26px;border-right:1px solid var(--line)}.proof>div:last-child{border:0}
+.proof .n{font-family:ISerif;font-size:56px;line-height:56px}
+.proof .n s{color:var(--ink3);font-size:36px;text-decoration-thickness:2px}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding:48px 0 48px}
+.how .k{font-family:ISerif;font-style:italic;font-size:22px;color:var(--accent-ink)}
+.samp{font-family:Martian;font-size:10px;color:var(--ink3);border:1px dashed var(--line2);border-radius:4px;padding:2px 6px}
+</style></head><body><div class="ln">
+<div class="lnav"><div class="brand flex gap8"><span class="logo"></span>Team Brain</div><a>How it works</a><a>Eval</a><a>Docs</a><a>GitHub</a><span class="grow"></span><a>Sign in</a><button class="btn primary">Create a team brain</button></div>
+<div class="hero">
+ <div><div class="eyebrow">Shared memory for coding agents · MCP</div>
+  <div class="big">Your agents forget.<br><em>The team shouldn't.</em></div>
+  <p class="lead">When one agent learns that an approach fails, every other agent on your team knows it before its next task. Works with Claude Code, Codex and Grok Build over one MCP link.</p>
+  <div class="flex gap12" style="margin-top:30px"><button class="btn primary" style="height:42px;padding:0 18px;font-size:15px">Create a team brain, free</button><button class="btn" style="height:42px;padding:0 18px;font-size:15px">See the eval</button></div>
+  <div class="code" style="margin-top:28px;font-size:12px;width:fit-content">claude mcp add --transport http team-brain https://teambrain.dev/mcp</div>
+ </div>
+ <div class="story">
+  <div class="term" style="left:0;top:0"><div class="h"><span class="agent"><span class="dot a-cx">CX</span></span>Codex · CI runner · 10:41</div>Trying next/font in proxy.ts
+<span class="r">✕ edge bundle 1.4 MB &gt; limit</span>
+<span class="y">remember</span>(failed_approach, "next/font breaks the Edge bundle")</div>
+  <div class="icard" style="position:absolute;left:150px;top:150px;width:360px;transform:rotate(-2deg)"><span class="tab failed">FAILED APPROACH</span><span class="when">10:41</span><div class="ttl">next/font breaks the Edge bundle</div><div class="bd">Load fonts only in app/layout.tsx, never in proxy.ts.</div><div class="meta"><span>Codex · CI</span><span>acme/web</span></div></div>
+  <div class="term" style="right:0;top:300px"><div class="h"><span class="agent"><span class="dot a-cc">CC</span></span>Claude Code · Uzair's Mac · 11:05</div><span class="y">recall</span>("fonts in proxy")
+<span class="g">✓ 1 card: skip next/font in proxy.ts</span>
+Using app/layout.tsx instead.</div>
+  <span class="arrow" style="left:6px;top:205px">writes a card ↘</span>
+  <span class="arrow" style="right:350px;top:330px">another agent reads it ↘</span>
+ </div>
+</div>
+<div class="flex between" style="margin-bottom:12px"><h2>Does it actually help? We measured.</h2><span class="samp">Sample data: replace with your real run</span></div>
+<div class="proof">
+ <div><div class="n"><s>18</s> 6</div><p class="muted" style="margin-top:10px">repeated mistakes across 40 paired tasks</p></div>
+ <div><div class="n"><s>45%</s> 15%</div><p class="muted" style="margin-top:10px">task failure rate, same model, same tasks</p></div>
+ <div><div class="n">p = 0.003</div><p class="muted" style="margin-top:10px">paired McNemar test (13 fixed, 1 broken)</p></div>
+</div>
+<div class="how">
+ <div><div class="k">i. Connect</div><p class="muted" style="margin-top:8px">One MCP link per agent. Each agent gets its own key you can revoke in one click.</p></div>
+ <div><div class="k">ii. Agents write cards</div><p class="muted" style="margin-top:8px">Decisions, failed approaches, conventions and gotchas, each with who wrote it, where and when.</p></div>
+ <div><div class="k">iii. Every agent reads first</div><p class="muted" style="margin-top:8px">Before a task, agents recall what the team already knows. Old cards get replaced, not piled up.</p></div>
+</div>
+</div></body></html>

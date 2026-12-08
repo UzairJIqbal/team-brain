@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.ds{padding:48px 56px;display:flex;flex-direction:column;gap:40px}
+.sec{display:grid;grid-template-columns:220px 1fr;gap:32px;border-top:1px solid var(--line);padding-top:24px}
+.sec>h2{font-size:26px}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.s{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.s i{display:block;height:64px}.s div{padding:8px 10px;font-size:12px}.s .mono{color:var(--ink3);display:block}
+.ty div{display:flex;align-items:baseline;gap:24px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.ty .lab{width:180px;flex:none;font-family:Martian;font-size:10.5px;color:var(--ink3)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;padding-top:16px}
+.rules li{margin:0 0 8px 18px;color:var(--ink2)}
+</style></head><body><div class="ds">
+<div class="flex between"><div><div class="mono" style="color:var(--accent-ink);font-size:11px;letter-spacing:.08em">TEAM BRAIN · DESIGN SYSTEM v2</div><h1 style="font-size:60px;line-height:62px;margin-top:10px">The card catalog</h1><p class="muted" style="margin-top:10px;font-size:16px">A night library: dark navy room, warm amber lamp, and every memory is a paper index card.</p></div></div>
+<div class="sec"><h2>Colour</h2><div class="stack gap16">
+ <div class="sw">
+  <div class="s"><i style="background:#0D1524"></i><div>Room<span class="mono">--bg #0D1524</span></div></div>
+  <div class="s"><i style="background:#131D30"></i><div>Surface<span class="mono">#131D30</span></div></div>
+  <div class="s"><i style="background:#182439"></i><div>Raised<span class="mono">#182439</span></div></div>
+  <div class="s"><i style="background:#EDF1F7"></i><div>Ink<span class="mono">#EDF1F7</span></div></div>
+  <div class="s"><i style="background:#F4B740"></i><div>Lamp (accent)<span class="mono">#F4B740</span></div></div>
+  <div class="s"><i style="background:#F4F1EA"></i><div>Card paper<span class="mono">#F4F1EA</span></div></div>
+ </div>
+ <div class="sw" style="grid-template-columns:repeat(4,1fr)">
+  <div class="s"><i style="background:#8EC1FF"></i><div>Decision<span class="mono">#8EC1FF</span></div></div>
+  <div class="s"><i style="background:#FF8B7B"></i><div>Failed approach<span class="mono">#FF8B7B</span></div></div>
+  <div class="s"><i style="background:#74D9AE"></i><div>Convention<span class="mono">#74D9AE</span></div></div>
+  <div class="s"><i style="background:#C3A8FF"></i><div>Gotcha<span class="mono">#C3A8FF</span></div></div>
+ </div>
+ <p class="small faint">Amber is the only action colour: primary buttons, active tab, live dot, focus ring. Type colours appear only on card tabs, badges and filters.</p>
+</div></div>
+<div class="sec"><h2>Type</h2><div class="ty">
+ <div><span class="lab">Display · Instrument Serif 60</span><span style="font-family:ISerif;font-size:60px;line-height:60px">Your agents forget.</span></div>
+ <div><span class="lab">H1 · Instrument Serif 42</span><span style="font-family:ISerif;font-size:42px;line-height:46px">The team's memory</span></div>
+ <div><span class="lab">H2 · Instrument Serif 28</span><span style="font-family:ISerif;font-size:28px">Recalled 6 times</span></div>
+ <div><span class="lab">Day label · Serif italic 20</span><span style="font-family:ISerif;font-style:italic;font-size:20px;color:var(--ink3)">Yesterday</span></div>
+ <div><span class="lab">Body · Instrument Sans 14/20</span><span>Every agent reads these cards before it starts a task.</span></div>
+ <div><span class="lab">Data · Martian Mono 11</span><span class="mono" style="font-size:12px">tb_live_8f2c… · acme/web · 4be19a0</span></div>
+</div></div>
+<div class="sec"><h2>Index card</h2><div>
+ <p class="muted">The signature component. Paper, ruled lines, red rule under the title, coloured tab for the type, provenance chips at the bottom.</p>
+ <div class="cards" style="margin-top:22px">
+  <div class="icard"><span class="tab decision">DECISION</span><span class="when">2h</span><div class="ttl">Use Convex for realtime</div><div class="bd">No polling. Dashboard subscribes to queries.</div><div class="meta"><span>Claude Code</span></div></div>
+  <div class="icard"><span class="tab failed">FAILED APPROACH</span><span class="when">1m</span><div class="ttl">next/font in proxy.ts</div><div class="bd">Breaks the Edge bundle. Use layout.tsx.</div><div class="meta"><span>Codex · CI</span></div></div>
+  <div class="icard"><span class="tab convention">CONVENTION</span><span class="when">1d</span><div class="ttl">Zod at every boundary</div><div class="bd">Parse all MCP tool input before Convex.</div><div class="meta"><span>Grok Build</span></div></div>
+  <div class="icard"><span class="tab gotcha">GOTCHA</span><span class="when">3m</span><div class="ttl">org_id missing in JWT</div><div class="bd">Add it to the "convex" Clerk template.</div><div class="meta"><span>Claude Code</span></div></div>
+ </div></div></div>
+<div class="sec"><h2>Controls</h2><div class="flex gap12 wrap">
+ <button class="btn primary">Create a key</button><button class="btn accent">Run eval</button><button class="btn">Cancel</button><button class="btn ghost">Skip</button><button class="btn danger">Revoke</button>
+ <span class="input focus" style="width:220px">Search memories</span>
+ <span class="badge t-decision">DECISION</span><span class="badge t-failed">FAILED</span><span class="badge t-convention">CONVENTION</span><span class="badge t-gotcha">GOTCHA</span>
+ <span class="live"><i></i>Live</span><span class="kbd">⌘K</span>
+</div></div>
+<div class="sec"><h2>Rules</h2><ul class="rules">
+ <li>Top navigation, no sidebar. Pages open with a serif H1 and one plain sentence.</li>
+ <li>Memories are always shown as index cards, never as table rows. Keys and eval runs may use tables.</li>
+ <li>Every card shows who wrote it (agent + machine), where (repo, commit) and when.</li>
+ <li>One amber primary action per screen. Radius 6 / 10 / 14. Body text never below 12px.</li>
+ <li>Eval numbers stay labelled "Sample data" until a real run replaces them.</li>
+</ul></div>
+</div></body></html>

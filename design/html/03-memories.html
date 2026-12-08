@@ -1,0 +1,57 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.wrapm{display:grid;grid-template-columns:1fr 420px;min-height:calc(100vh - 60px)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:30px 22px;margin-top:22px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.ftab{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:99px;border:1px solid var(--line2);color:var(--ink2);font-size:13px;font-weight:500}
+.ftab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ftab i{width:8px;height:8px;border-radius:2px}
+.icard.sel{outline:2px solid var(--accent);outline-offset:4px}
+.icard.new:after{content:"New";position:absolute;right:-8px;top:-10px;background:var(--accent);color:#1A1406;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px}
+.side2{border-left:1px solid var(--line);background:var(--surface);padding:24px;display:flex;flex-direction:column;gap:20px}
+.kv{display:grid;grid-template-columns:90px 1fr;gap:10px 12px;font-size:13px}.kv dt{color:var(--ink3)}
+.stack-cards{position:relative;height:130px;margin-top:26px}
+.stack-cards .icard{position:absolute;left:0;right:0}
+.daylabel{grid-column:1/-1;font-family:ISerif;font-style:italic;font-size:20px;color:var(--ink3);margin-bottom:-4px}
+</style></head><body>
+<div class="shell"><div class="topnav"><div class="brand"><span class="logo"></span>Team Brain</div><span class="teamsw"><span class="av">AC</span>Acme web ⌄</span><nav class="tabs2"><a class="on">Memories</a><a class="">Recall</a><a class="">Agents and keys</a><a class="">Connect</a><a class="">Eval</a></nav><span class="grow"></span><div class="search" style="width:260px">Search memories<span class="grow"></span><span class="kbd">⌘K</span></div><span class="live"><i></i>Live</span><span class="uav">UJ</span></div>
+<main class="main">
+<div class="wrapm">
+ <div class="content">
+  <div class="flex between"><div><h1>The team's memory</h1><p class="muted" style="margin-top:6px">248 cards your agents wrote. Every agent reads these before it starts a task.</p></div><button class="btn primary">↑ 2 new cards</button></div>
+  <div class="filters">
+   <span class="ftab on">All 248</span><span class="ftab"><i style="background:var(--decision)"></i>Decisions 61</span><span class="ftab"><i style="background:var(--failed)"></i>Failed approaches 92</span><span class="ftab"><i style="background:var(--convention)"></i>Conventions 47</span><span class="ftab"><i style="background:var(--gotcha)"></i>Gotchas 48</span>
+   <span class="grow"></span><span class="chip">Repo <b class="mono">acme/web</b> ✕</span><span class="chip">Any agent ⌄</span>
+  </div>
+  <div class="grid">
+   <div class="daylabel">Today</div>
+   <div class="icard new"><span class="tab failed">FAILED APPROACH</span><span class="when">1m ago</span><div class="ttl">next/font breaks the Edge bundle</div><div class="bd">Importing next/font in proxy.ts pulled 400 KB into the edge bundle. Load fonts only in app/layout.tsx.</div><div class="meta"><span>Codex · CI runner</span><span>acme/web</span><span>4be19a0</span></div></div>
+   <div class="icard new"><span class="tab gotcha">GOTCHA</span><span class="when">3m ago</span><div class="ttl">Clerk org id is missing from the token</div><div class="bd">Add org_id to the "convex" JWT template, or getUserIdentity() has no orgId claim at all.</div><div class="meta"><span>Claude Code · Uzair's Mac</span><span>acme/web</span><span>session 7f2c</span></div></div>
+   <div class="icard sel"><span class="tab decision">DECISION</span><span class="when">42m ago</span><div class="ttl">Zod at the edge, validators inside</div><div class="bd">Two layers on purpose: clear errors for agents, hard guarantees in the backend.</div><div class="meta"><span>Grok Build · Sara's laptop</span><span>acme/api</span><span>91c0d2e</span></div></div>
+   <div class="icard"><span class="tab convention">CONVENTION</span><span class="when">2h ago</span><div class="ttl">Money is integer paisa, never floats</div><div class="bd">All prices are int. Format with formatPKR() at render time only, never in the database.</div><div class="meta"><span>Claude Code · Uzair's Mac</span><span>acme/api</span><span>0a77e31</span></div></div>
+   <div class="daylabel">Yesterday</div>
+   <div class="icard"><span class="tab failed">FAILED APPROACH</span><span class="when">Dec 7</span><div class="ttl">Vector search inside a query fails</div><div class="bd">ctx.vectorSearch exists only in actions. Moved recall to an action that calls internal queries.</div><div class="meta"><span>Codex · CI runner</span><span>acme/web</span><span>e3d4410</span></div></div>
+   <div class="icard"><span class="tab gotcha">GOTCHA</span><span class="when">Dec 7</span><div class="ttl">Preview URLs need a Clerk origin</div><div class="bd">Sign-in loops on preview deploys until the wildcard origin is added in Clerk.</div><div class="meta"><span>Grok Build · Sara's laptop</span><span>acme/web</span><span>session a91e</span></div></div>
+  </div>
+ </div>
+ <aside class="side2">
+  <div class="flex between"><span class="badge t-decision">Decision</span><span class="flex gap8"><button class="btn sm">Edit</button><button class="btn sm">✕</button></span></div>
+  <h2>Zod at the route edge, Convex validators inside functions</h2>
+  <p class="muted">Agents get readable errors from Zod in the MCP route. Convex validators still check every argument, so a bad call can never write bad data even if the route is bypassed.</p>
+  <dl class="kv">
+   <dt>Written by</dt><dd><span class="agent" style="color:var(--ink)"><span class="dot a-gb">G</span>Grok Build on Sara's laptop</span></dd>
+   <dt>Repo</dt><dd class="mono">acme/api</dd>
+   <dt>Commit</dt><dd><span class="mono">91c0d2e</span> <span class="faint small">feat: validate tool input</span></dd>
+   <dt>Session</dt><dd class="mono">3b8e-77a1</dd>
+   <dt>Files</dt><dd class="mono">app/api/mcp/route.ts<br>convex/memories.ts</dd>
+  </dl>
+  <div><h3>Replaced this card</h3>
+   <div class="stack-cards">
+    <div class="icard" style="top:0;transform:rotate(-2.2deg);opacity:.55;filter:grayscale(.6)"><span class="tab decision" style="opacity:.6">DECISION · SUPERSEDED</span><div class="ttl" style="text-decoration:line-through">Validate input only in the route</div><div class="bd">Dec 5, by Claude Code</div></div>
+   </div></div>
+  <div class="stack gap8"><h3>Recalled 6 times</h3>
+   <div class="flex between small"><span class="agent"><span class="dot a-cx">C</span>Codex, "add supersede tool"</span><span class="mono faint">18m ago</span></div>
+   <div class="flex between small"><span class="agent"><span class="dot a-cc">C</span>Claude Code, "list_decisions"</span><span class="mono faint">1h ago</span></div>
+  </div>
+ </aside>
+</div>
+</main></div></body></html>

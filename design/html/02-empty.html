@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.empty{max-width:720px;margin:40px auto 0;display:flex;flex-direction:column;gap:20px}
+.ck{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ck:last-child{border-bottom:0}
+.box{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;font-size:11px;color:#fff}
+.box.done{background:var(--accent);border-color:var(--accent)}
+.ghost-row{display:grid;grid-template-columns:110px 1fr 60px;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);opacity:.55}
+.gl{height:10px;border-radius:4px;background:var(--sunken)}
+</style></head><body>
+<div class="shell"><div class="topnav"><div class="brand"><span class="logo"></span>Team Brain</div><span class="teamsw"><span class="av">AC</span>Acme web ⌄</span><nav class="tabs2"><a class="on">Memories</a><a class="">Recall</a><a class="">Agents and keys</a><a class="">Connect</a><a class="">Eval</a></nav><span class="grow"></span><div class="search" style="width:260px">Search memories<span class="grow"></span><span class="kbd">⌘K</span></div><span class="live"><i></i>Live</span><span class="uav">UJ</span></div>
+<main class="main">
+<div class="content">
+ <div class="empty">
+  <div class="stack gap8"><span class="live"><i></i>Listening for your agents</span><h1>No memories yet</h1>
+   <p class="muted">Memories show up here the moment an agent saves one. Connect your first agent and give it a real task.</p></div>
+  <div class="panel">
+   <div class="ck"><span class="box done">✓</span><div><b>Create your team</b><div class="small muted">Acme web, 2 members</div></div><span class="xs faint">Done</span></div>
+   <div class="ck"><span class="box done">✓</span><div><b>Create a key for one agent</b><div class="small muted mono">tb_live_9fK2… Claude Code on Uzair's Mac</div></div><span class="xs faint">Done</span></div>
+   <div class="ck"><span class="box"></span><div><b>Connect the agent</b><div class="small muted">One command for Claude Code, Codex or Grok Build</div></div><button class="btn sm primary">Connect</button></div>
+   <div class="ck"><span class="box"></span><div><b>See the first memory arrive</b><div class="small muted">This page updates on its own. No refresh needed.</div></div><span></span></div>
+  </div>
+  <div class="panel">
+   <div class="panel-h"><h3>Or try it with sample memories</h3><span class="grow"></span><button class="btn sm">Load 12 samples</button></div>
+   <div class="ghost-row"><span class="badge t-failed">Failed approach</span><div class="stack gap8"><span class="gl" style="width:70%"></span><span class="gl" style="width:45%"></span></div><span class="gl"></span></div>
+   <div class="ghost-row" style="border-bottom:0"><span class="badge t-decision">Decision</span><div class="stack gap8"><span class="gl" style="width:60%"></span><span class="gl" style="width:35%"></span></div><span class="gl"></span></div>
+  </div>
+  <p class="small faint">Agent connected but nothing here? It has not called a tool yet. Ask it: <span class="mono">"remember that we use integer paisa for money"</span>.</p>
+ </div>
+</div>
+</main></div></body></html>
