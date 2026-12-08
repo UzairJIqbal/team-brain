@@ -1,4 +1,6 @@
+import { Suspense } from "react"
 import Link from "next/link"
+import { Show, UserButton } from "@clerk/nextjs"
 import { cn } from "cn"
 
 import { Logo } from "@/components/tb/logo"
@@ -16,7 +18,7 @@ export const landingLinks = {
 
 const navItem = "font-medium text-ink-2 transition-colors hover:text-foreground"
 
-/** Public top nav: brand, section links, Sign in and the one amber action. */
+/** Public top nav: brand, section links, and Sign in plus the amber action (or the user menu once signed in). */
 function SiteNav() {
   return (
     <header className="flex h-18 items-center gap-2.5 whitespace-nowrap sm:gap-4 md:gap-7">
@@ -41,16 +43,26 @@ function SiteNav() {
           GitHub
         </a>
       </nav>
-      <Link href={landingLinks.signIn} className={cn(navItem, "ml-auto")}>
-        Sign in
-      </Link>
-      {/* Smaller below sm so Sign in still fits beside it on phones. */}
-      <Link
-        href={landingLinks.signUp}
-        className={cn(buttonVariants({ size: "sm" }), "sm:h-8 sm:px-3 sm:text-sm")}
-      >
-        Create a team brain
-      </Link>
+      <div className="ml-auto flex items-center gap-2.5 sm:gap-4 md:gap-7">
+        {/* Show reads the request; cacheComponents needs it inside Suspense. */}
+        <Suspense>
+          <Show when="signed-out">
+            <Link href={landingLinks.signIn} className={navItem}>
+              Sign in
+            </Link>
+            {/* Smaller below sm so Sign in still fits beside it on phones. */}
+            <Link
+              href={landingLinks.signUp}
+              className={cn(buttonVariants({ size: "sm" }), "sm:h-8 sm:px-3 sm:text-sm")}
+            >
+              Create a team brain
+            </Link>
+          </Show>
+          <Show when="signed-in">
+            <UserButton />
+          </Show>
+        </Suspense>
+      </div>
     </header>
   )
 }
