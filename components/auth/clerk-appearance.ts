@@ -19,7 +19,7 @@ export const authAppearance: Appearance = {
     rootBox: "w-full",
     cardBox:
       "relative w-full max-w-none overflow-visible rounded-modal border bg-surface shadow-pop",
-    card: "gap-0 rounded-none border-0 bg-transparent px-5 pt-5 pb-0 shadow-none sm:px-7 sm:pt-7",
+    card: "w-full max-w-none gap-0 rounded-none border-0 bg-transparent px-5 pt-5 pb-0 shadow-none sm:px-7 sm:pt-7",
     header: "hidden",
     main: "gap-0",
     socialButtonsRoot: "gap-0",

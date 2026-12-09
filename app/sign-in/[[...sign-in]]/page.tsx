@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 
 export default function SignInPage() {
   return (
-    <div className="grid min-h-screen flex-1 lg:grid-cols-2">
-      <div className="flex flex-col px-4 py-8 sm:px-14">
+    <div className="grid min-h-screen flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col px-4 py-8 sm:px-14">
         <Link
           href="/"
           className="flex w-fit items-center gap-2 font-serif text-[22px] leading-none text-foreground"
@@ -22,7 +22,7 @@ export default function SignInPage() {
           <Logo />
           Team Brain
         </Link>
-        <main className="m-auto w-full max-w-100 py-10">
+        <main className="m-auto w-full max-w-100 min-w-0 py-10">
           <h1 className="type-h1">Welcome back</h1>
           <p className="mt-2 text-ink-2">Sign in to see what your agents learned.</p>
           <div className="mt-6">
