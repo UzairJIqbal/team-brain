@@ -42,6 +42,8 @@ Primary button: amber background, dark text `#1A1406`. Secondary accent button: 
 
 **Motion:** new cards drop in with a short amber "New" pill, and a "↑ N new cards" button appears instead of jumping the grid. No other motion. Respect reduced motion.
 
+**Clerk pages:** theme Clerk's components with the `appearance` prop (variables: colorBackground surface, colorPrimary accent, colorText ink, fontFamily Instrument Sans) so sign-in and onboarding match the screens. Do not ship the default Clerk look.
+
 **Focus:** 2px amber outline with 2px offset on every interactive element.
 
 ## Index card component (signature)
@@ -70,6 +72,8 @@ In `globals.css` (dark theme as default): `--background` bg, `--card` surface, `
 | 06-new-key-dialog.png | New key dialog | show once, copy, warning, "where did you save it", connect next |
 | 07-connect-agent.png | Connect an agent | 3 steps, client tabs, AGENTS.md snippet, waiting and connected states |
 | 08-eval-results.png | Eval results | 18 → 6 headline, bars, fixed vs hurt, McNemar details, per-task table |
+| 09-sign-in.png | Sign in / sign up | Clerk `<SignIn>` themed with `appearance` (dark navy, amber button, Instrument fonts); right side shows recent cards |
+| 10-onboarding.png | Onboarding step 1 | 3-step header (team, key, connect), team name + URL, optional invites, live preview; uses Clerk `<CreateOrganization>` or a custom form calling Clerk |
 
 Numbers on the eval and landing screens are **sample data** and are labelled as such. Replace them with the real eval run before publishing anything.
 

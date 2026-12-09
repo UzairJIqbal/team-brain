@@ -37,7 +37,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${instrumentSans.variable} ${instrumentSerif.variable} ${martianMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ClerkProvider appearance={{ theme: shadcn, cssLayerName: "clerk" }} localization={authLocalization}>
+        <ClerkProvider
+          appearance={{ theme: shadcn, cssLayerName: "clerk" }}
+          localization={authLocalization}
+          // With "Membership required", Clerk sends people without a team here.
+          taskUrls={{ "choose-organization": "/onboarding" }}
+        >
           <ConvexClientProvider>{children}</ConvexClientProvider>
         </ClerkProvider>
       </body>
