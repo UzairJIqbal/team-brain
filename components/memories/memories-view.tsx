@@ -2,7 +2,14 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
-import { AuthLoading, Authenticated, Unauthenticated, usePaginatedQuery, useQuery } from "convex/react"
+import {
+  AuthLoading,
+  Authenticated,
+  Unauthenticated,
+  useConvexConnectionState,
+  usePaginatedQuery,
+  useQuery,
+} from "convex/react"
 import { cn } from "cn"
 
 import { api } from "@/convex/_generated/api"
@@ -226,6 +233,19 @@ function Catalog() {
 
 /** The memories catalog with its detail panel. Needs a Suspense boundary (URL state). */
 function MemoriesView() {
+  const connection = useConvexConnectionState()
+  // Auth only resolves over the socket, so without one the skeleton would never end.
+  const unreachable = !connection.hasEverConnected && connection.connectionRetries >= 3
+
+  if (unreachable) {
+    return (
+      <p role="alert" className="px-4 pt-7 text-ink-2 sm:px-8">
+        Can’t reach Team Brain right now. Check your connection, VPN or any blocker for
+        convex.cloud, then reload.
+      </p>
+    )
+  }
+
   return (
     <>
       <AuthLoading>

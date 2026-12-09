@@ -1,5 +1,6 @@
 const KEY_BYTES = 32;
-const PREFIX_LENGTH = 11;
+// "tb_live_" plus four characters, e.g. "tb_live_9fK2", is enough to tell keys apart.
+const PREFIX_LENGTH = 12;
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -11,7 +12,7 @@ function toBase64Url(bytes: Uint8Array): string {
 export function generateRawKey(): { rawKey: string; keyPrefix: string } {
   const bytes = new Uint8Array(KEY_BYTES);
   crypto.getRandomValues(bytes);
-  const rawKey = `tb_${toBase64Url(bytes)}`;
+  const rawKey = `tb_live_${toBase64Url(bytes)}`;
   return { rawKey, keyPrefix: rawKey.slice(0, PREFIX_LENGTH) };
 }
 
