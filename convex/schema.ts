@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { memoryType } from "./lib/validators";
+import { mcpTool, memoryType } from "./lib/validators";
 
 // Must match the output_dimensionality sent to Gemini (convex/embeddings.ts).
 export const EMBEDDING_DIMENSIONS = 768;
@@ -49,6 +49,13 @@ export default defineSchema({
     createdBy: v.string(),
     lastUsedAt: v.optional(v.number()),
     revokedAt: v.optional(v.number()),
+    // Optional note from the new key dialog ("1Password, Team Brain vault").
+    savedWhere: v.optional(v.string()),
+    // The key's first successful MCP call, written once. Onboarding step 3
+    // waits for it.
+    firstCall: v.optional(
+      v.object({ tool: mcpTool, resultCount: v.number(), at: v.number() }),
+    ),
   })
     .index("by_keyHash", ["keyHash"])
     .index("by_orgId", ["orgId"]),

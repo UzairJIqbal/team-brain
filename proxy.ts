@@ -1,12 +1,20 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 
 const isProtectedRoute = createRouteMatcher(["/onboarding(.*)"]);
+// Onboarding steps 2 and 3 read team data, so they need an active team.
+// /onboarding itself (step 1) works with or without one.
+const needsTeam = createRouteMatcher(["/onboarding/key(.*)", "/onboarding/connect(.*)"]);
 
 // Protects only the routes above; signed-out visitors go to /sign-in.
 // Keep /api/mcp unprotected: agents have no Clerk session and authenticate
 // with their Team Brain key, which Convex verifies.
 export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) await auth.protect();
+  if (!isProtectedRoute(req)) return;
+  const { orgId } = await auth.protect();
+  if (needsTeam(req) && !orgId) {
+    return NextResponse.redirect(new URL("/onboarding", req.url));
+  }
 });
 
 export const config = {

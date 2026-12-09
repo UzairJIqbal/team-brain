@@ -16,6 +16,7 @@ import type * as lib_limits from "../lib/limits.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as mcp from "../mcp.js";
 import type * as memories from "../memories.js";
+import type * as onboarding from "../onboarding.js";
 
 import type {
   ApiFromModules,
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   "lib/validators": typeof lib_validators;
   mcp: typeof mcp;
   memories: typeof memories;
+  onboarding: typeof onboarding;
 }>;
 
 /**

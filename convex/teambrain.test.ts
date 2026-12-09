@@ -317,3 +317,141 @@ describe("dashboard memories", () => {
     expect(old?.supersededBy).toBeUndefined();
   });
 });
+
+describe("onboarding", () => {
+  test("status moves key → connect → done, and back to key on revoke", async () => {
+    const s = setup();
+    expect(await s.orgA.query(api.onboarding.status, {})).toEqual({
+      step: "key",
+      isAdmin: true,
+      key: null,
+    });
+
+    const { keyId, keyPrefix } = await newKey(s.orgA, "Claude Code on my Mac");
+    expect(await s.orgA.query(api.onboarding.status, {})).toEqual({
+      step: "connect",
+      isAdmin: true,
+      key: { _id: keyId, label: "Claude Code on my Mac", keyPrefix },
+    });
+    await s.orgA.mutation(api.agentKeys.revoke, { keyId });
+    expect((await s.orgA.query(api.onboarding.status, {})).step).toBe("key");
+
+    const second = await newKey(s.orgA);
+    await s.t.action(api.mcp.recall, { apiKey: second.rawKey, query: "auth" });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await s.orgA.query(api.onboarding.status, {})).step).toBe("done");
+    // Org B is untouched by org A's progress.
+    expect((await s.orgB.query(api.onboarding.status, {})).step).toBe("key");
+  });
+
+  test("first recall with no memories still connects, and is never overwritten", async () => {
+    const s = setup();
+    const { keyId, rawKey } = await newKey(s.orgA, "Codex on CI");
+    expect(await s.orgA.query(api.agentKeys.connection, { keyId })).toEqual({
+      label: "Codex on CI",
+      revoked: false,
+      firstCall: null,
+    });
+
+    await s.t.action(api.mcp.recall, { apiKey: rawKey, query: "auth" });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    await s.t.action(api.mcp.remember, { apiKey: rawKey, ...memory });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const { firstCall } = await s.orgA.query(api.agentKeys.connection, { keyId });
+    expect(firstCall).toMatchObject({ tool: "recall", resultCount: 0 });
+  });
+
+  test("first call through remember records one result", async () => {
+    const s = setup();
+    const { keyId, rawKey } = await newKey(s.orgA);
+    await s.t.action(api.mcp.remember, { apiKey: rawKey, ...memory });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { firstCall } = await s.orgA.query(api.agentKeys.connection, { keyId });
+    expect(firstCall).toMatchObject({ tool: "remember", resultCount: 1 });
+  });
+
+  test("first list_decisions counts what it returned", async () => {
+    const s = setup();
+    const writer = await newKey(s.orgA);
+    await s.t.action(api.mcp.remember, {
+      apiKey: writer.rawKey,
+      type: "decision",
+      title: "Use pnpm",
+      body: "We use pnpm everywhere.",
+      repo: "acme/web",
+    });
+    const reader = await newKey(s.orgA);
+    await s.t.action(api.mcp.listDecisions, { apiKey: reader.rawKey, repo: "acme/web" });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { firstCall } = await s.orgA.query(api.agentKeys.connection, { keyId: reader.keyId });
+    expect(firstCall).toMatchObject({ tool: "list_decisions", resultCount: 1 });
+  });
+
+  test("a failed call records nothing", async () => {
+    const s = setup();
+    const { keyId, rawKey } = await newKey(s.orgA);
+    await s.orgA.mutation(api.agentKeys.revoke, { keyId });
+    await expect(s.t.action(api.mcp.recall, { apiKey: rawKey, query: "auth" })).rejects.toThrow(
+      /Invalid or revoked/,
+    );
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await s.orgA.query(api.agentKeys.connection, { keyId })).toEqual({
+      label: "Claude Code on test",
+      revoked: true,
+      firstCall: null,
+    });
+  });
+
+  test("members can watch onboarding but not manage keys", async () => {
+    const s = setup();
+    const member = s.t.withIdentity({ subject: "user_m", o: { id: "org_a", rol: "member" } });
+    const { keyId } = await newKey(s.orgA);
+
+    await expect(member.action(api.agentKeys.create, { label: "Mine" })).rejects.toThrow(
+      /Only team admins/,
+    );
+    await expect(member.mutation(api.agentKeys.revoke, { keyId })).rejects.toThrow(/Only team admins/);
+    await expect(
+      member.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "Notes app" }),
+    ).rejects.toThrow(/Only team admins/);
+
+    expect(await member.query(api.agentKeys.list, {})).toHaveLength(1);
+    expect((await member.query(api.agentKeys.connection, { keyId })).firstCall).toBeNull();
+    expect(await member.query(api.onboarding.status, {})).toMatchObject({
+      step: "connect",
+      isAdmin: false,
+    });
+    // The prefixed role form counts as admin too.
+    const prefixed = s.t.withIdentity({ subject: "user_p", o: { id: "org_a", rol: "org:admin" } });
+    expect((await prefixed.query(api.onboarding.status, {})).isAdmin).toBe(true);
+  });
+
+  test("another team can't see a key's connection", async () => {
+    const s = setup();
+    const { keyId } = await newKey(s.orgA);
+    await expect(s.orgB.query(api.agentKeys.connection, { keyId })).rejects.toThrow(/Key not found/);
+    await expect(
+      s.orgB.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "x" }),
+    ).rejects.toThrow(/Key not found/);
+  });
+
+  test("saved-where note is trimmed, cleared when empty, and capped", async () => {
+    const s = setup();
+    const { keyId } = await s.orgA.action(api.agentKeys.create, {
+      label: "Claude Code",
+      savedWhere: "  1Password  ",
+    });
+    expect((await s.orgA.query(api.agentKeys.list, {}))[0].savedWhere).toBe("1Password");
+
+    await s.orgA.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "Team vault" });
+    expect((await s.orgA.query(api.agentKeys.list, {}))[0].savedWhere).toBe("Team vault");
+
+    await s.orgA.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "   " });
+    expect((await s.orgA.query(api.agentKeys.list, {}))[0].savedWhere).toBeUndefined();
+
+    await expect(
+      s.orgA.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "x".repeat(101) }),
+    ).rejects.toThrow(/at most 100/);
+  });
+});

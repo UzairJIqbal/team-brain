@@ -9,7 +9,7 @@ import {
   query,
   type MutationCtx,
 } from "./_generated/server";
-import { requireAgentKey, type AgentCaller } from "./agentKeys";
+import { recordFirstCallIfNeeded, requireAgentKey, type AgentCaller } from "./agentKeys";
 import { requireOrg } from "./lib/auth";
 import { rateLimiter } from "./lib/limits";
 import {
@@ -151,7 +151,9 @@ export const rememberWithKey = internalMutation({
   returns: v.id("memories"),
   handler: async (ctx, args) => {
     const caller = await requireAgentKey(ctx, args.keyHash);
-    return await insertMemory(ctx, caller, args.memory);
+    const id = await insertMemory(ctx, caller, args.memory);
+    await recordFirstCallIfNeeded(ctx, caller, "remember", 1);
+    return id;
   },
 });
 
@@ -175,6 +177,7 @@ export const supersedeWithKey = internalMutation({
       repo: args.memory.repo?.trim() || old.repo,
     });
     await ctx.db.patch(old._id, { supersededBy: newId });
+    await recordFirstCallIfNeeded(ctx, caller, "supersede", 1);
     return newId;
   },
 });
