@@ -8,13 +8,31 @@
  * @module
  */
 
+import type * as agentKeys from "../agentKeys.js";
+import type * as embeddings from "../embeddings.js";
+import type * as lib_auth from "../lib/auth.js";
+import type * as lib_keys from "../lib/keys.js";
+import type * as lib_limits from "../lib/limits.js";
+import type * as lib_validators from "../lib/validators.js";
+import type * as mcp from "../mcp.js";
+import type * as memories from "../memories.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
-declare const fullApi: ApiFromModules<{}>;
+declare const fullApi: ApiFromModules<{
+  agentKeys: typeof agentKeys;
+  embeddings: typeof embeddings;
+  "lib/auth": typeof lib_auth;
+  "lib/keys": typeof lib_keys;
+  "lib/limits": typeof lib_limits;
+  "lib/validators": typeof lib_validators;
+  mcp: typeof mcp;
+  memories: typeof memories;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
@@ -42,4 +60,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};
