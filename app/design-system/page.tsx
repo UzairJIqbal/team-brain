@@ -1,20 +1,12 @@
 import type { Metadata } from "next"
 
-import { AgentLabel, type AgentKind } from "@/components/tb/agent"
+import { KeysTable } from "@/components/keys/keys-table"
 import { Kbd } from "@/components/tb/kbd"
 import { LiveIndicator } from "@/components/tb/live-indicator"
 import { MemoryCard } from "@/components/tb/memory-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 
 import { ConnectTabs } from "./connect-tabs"
 import { MemoryCardStates } from "./memory-card-states"
@@ -100,17 +92,16 @@ const rules = [
 ]
 
 const agentKeys: {
-  kind: AgentKind
   label: string
   prefix: string
   lastUsed: string
   createdBy: string
   revoked?: string
 }[] = [
-  { kind: "claude_code", label: "Claude Code on Uzair's Mac", prefix: "tb_live_9fK2…", lastUsed: "1 min ago", createdBy: "Uzair J." },
-  { kind: "codex", label: "Codex on CI runner", prefix: "tb_live_Q71a…", lastUsed: "4 min ago", createdBy: "Uzair J." },
-  { kind: "grok_build", label: "Grok Build on Sara's laptop", prefix: "tb_live_c0Pe…", lastUsed: "42 min ago", createdBy: "Sara K." },
-  { kind: "claude_code", label: "Claude Code on old laptop", prefix: "tb_live_m3Xd…", lastUsed: "Dec 6", createdBy: "Uzair J.", revoked: "Revoked Dec 6" },
+  { label: "Claude Code on Uzair's Mac", prefix: "tb_live_9fK2…", lastUsed: "1 min ago", createdBy: "Uzair J." },
+  { label: "Codex on CI runner", prefix: "tb_live_Q71a…", lastUsed: "4 min ago", createdBy: "Uzair J." },
+  { label: "Grok Build on Sara's laptop", prefix: "tb_live_c0Pe…", lastUsed: "42 min ago", createdBy: "Sara K." },
+  { label: "Claude Code on old laptop", prefix: "tb_live_m3Xd…", lastUsed: "Never again", createdBy: "Uzair J.", revoked: "Revoked Dec 6" },
 ]
 
 function Section({
@@ -257,47 +248,22 @@ export default function DesignSystemPage() {
 
         <Section title="Keys table">
           <div className="flex max-w-[900px] flex-col gap-3">
-            <div className="overflow-hidden rounded-panel border bg-card">
-              <Table className="tabular-nums">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Agent</TableHead>
-                    <TableHead>Key</TableHead>
-                    <TableHead>Last used</TableHead>
-                    <TableHead>Created by</TableHead>
-                    <TableHead className="w-10">
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {agentKeys.map((key) => (
-                    <TableRow key={key.prefix} className={key.revoked ? "text-ink-3" : undefined}>
-                      <TableCell>
-                        <AgentLabel
-                          kind={key.kind}
-                          label={key.label}
-                          revoked={Boolean(key.revoked)}
-                          className={key.revoked ? "text-ink-3 line-through" : "text-foreground"}
-                        />
-                      </TableCell>
-                      <TableCell className="type-data text-[13px]">{key.prefix}</TableCell>
-                      <TableCell>{key.lastUsed}</TableCell>
-                      <TableCell>
-                        {key.revoked ? <Badge variant="neutral">{key.revoked}</Badge> : key.createdBy}
-                      </TableCell>
-                      <TableCell className="py-1.5 text-right">
-                        {!key.revoked && (
-                          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${key.label}`}>
-                            <span aria-hidden className="text-ink-3">⋯</span>
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <KeysTable
+              rows={agentKeys.map((key) => ({
+                ...key,
+                id: key.prefix,
+                actions: key.revoked ? undefined : (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Actions for ${key.label}`}
+                    className="text-ink-3 md:-ml-2"
+                  >
+                    <span aria-hidden>⋯</span>
+                  </Button>
+                ),
+              }))}
+            />
             <p className="type-xs text-ink-3">
               Keys are stored as a SHA-256 hash. Only the prefix is kept so you can tell them
               apart.

@@ -1,11 +1,12 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const isProtectedRoute = createRouteMatcher(["/onboarding(.*)", "/memories(.*)"]);
+const isProtectedRoute = createRouteMatcher(["/onboarding(.*)", "/memories(.*)", "/keys(.*)"]);
 // Dashboard screens and onboarding steps 2 and 3 read team data, so they need
 // an active team. /onboarding itself (step 1) works with or without one.
 const needsTeam = createRouteMatcher([
   "/memories(.*)",
+  "/keys(.*)",
   "/onboarding/key(.*)",
   "/onboarding/connect(.*)",
 ]);

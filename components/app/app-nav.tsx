@@ -2,6 +2,7 @@
 
 import { Suspense } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs"
 import { useConvexConnectionState } from "convex/react"
 import { cn } from "cn"
@@ -12,8 +13,15 @@ import { Logo } from "@/components/tb/logo"
 
 const tab = "flex h-full shrink-0 items-center border-b-2 px-3 font-medium whitespace-nowrap"
 
-// Pages that don't exist yet stay visible but inert, so nothing 404s.
-const comingSoon = ["Recall", "Agents and keys", "Connect", "Eval"]
+// Tabs without an href are pages that don't exist yet. They stay visible but
+// inert, so nothing 404s.
+const tabs: { name: string; href?: string }[] = [
+  { name: "Memories", href: "/memories" },
+  { name: "Recall" },
+  { name: "Agents and keys", href: "/keys" },
+  { name: "Connect" },
+  { name: "Eval" },
+]
 
 /** "Live" while Convex is connected; "Reconnecting" once a live link drops. */
 function ConnectionStatus() {
@@ -31,6 +39,7 @@ function ConnectionStatus() {
 
 /** Signed-in top nav: brand, team switcher, tabs, search, live status, user menu. */
 function AppNav() {
+  const pathname = usePathname()
   return (
     <header className="sticky top-0 z-40 flex flex-wrap items-center gap-x-3 border-b bg-room px-4 pt-2.5 sm:gap-x-[22px] sm:px-8 lg:h-[60px] lg:flex-nowrap lg:pt-0">
       <Link
@@ -60,19 +69,34 @@ function AppNav() {
         aria-label="Dashboard"
         className="order-last -mx-4 mt-1.5 flex h-11 w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-8 lg:order-none lg:mx-0 lg:mt-0 lg:h-full lg:w-auto lg:px-0"
       >
-        <Link href="/memories" aria-current="page" className={cn(tab, "border-lamp text-foreground")}>
-          Memories
-        </Link>
-        {comingSoon.map((name) => (
-          <span
-            key={name}
-            aria-disabled="true"
-            title="Coming soon"
-            className={cn(tab, "cursor-default border-transparent text-ink-3")}
-          >
-            {name}
-          </span>
-        ))}
+        {tabs.map(({ name, href }) => {
+          if (!href) {
+            return (
+              <span
+                key={name}
+                aria-disabled="true"
+                title="Coming soon"
+                className={cn(tab, "cursor-default border-transparent text-ink-3")}
+              >
+                {name}
+              </span>
+            )
+          }
+          const active = pathname === href || pathname.startsWith(`${href}/`)
+          return (
+            <Link
+              key={name}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                tab,
+                active ? "border-lamp text-foreground" : "border-transparent text-ink-3 hover:text-foreground"
+              )}
+            >
+              {name}
+            </Link>
+          )
+        })}
       </nav>
       <span className="grow" />
       <Suspense>
