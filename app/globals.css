@@ -1,3 +1,5 @@
+/* Clerk renders into the "clerk" layer (see app/layout.tsx), so utilities can restyle it. */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

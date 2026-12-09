@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tb.css"><style>
+.wrap{display:grid;grid-template-columns:1fr 1fr;min-height:100vh}
+.left{display:flex;flex-direction:column;padding:32px 56px}
+.form{margin:auto;width:400px}
+.ck{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px;margin-top:24px;box-shadow:var(--shadow-pop)}
+.oauth{display:flex;align-items:center;justify-content:center;gap:10px;height:40px;border:1px solid var(--line2);border-radius:8px;background:var(--raised);font-weight:500}
+.or{display:flex;align-items:center;gap:12px;color:var(--ink3);font-size:12px;margin:18px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.right{background:var(--surface);border-left:1px solid var(--line);position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:0 72px}
+.right .icard{width:380px}
+.g{width:16px;height:16px;border-radius:50%;background:conic-gradient(#EA4335 0 25%,#FBBC05 0 50%,#34A853 0 75%,#4285F4 0)}
+</style></head><body><div class="wrap">
+<div class="left">
+ <div class="brand flex gap8" style="font-family:ISerif;font-size:22px;font-weight:400;padding:0"><span class="logo"></span>Team Brain</div>
+ <div class="form">
+  <h1>Welcome back</h1><p class="muted" style="margin-top:8px">Sign in to see what your agents learned.</p>
+  <div class="ck">
+   <div class="oauth"><span class="g"></span>Continue with Google</div>
+   <div class="oauth" style="margin-top:10px"><span style="font-weight:700">⌥</span>Continue with GitHub</div>
+   <div class="or">or</div>
+   <label class="label">Email address</label><div class="input focus" style="width:100%">uzair+clerk_test@example.com</div>
+   <button class="btn primary" style="width:100%;justify-content:center;height:40px;margin-top:16px">Continue</button>
+   <p class="small faint" style="margin-top:16px;text-align:center">No account? <span style="color:var(--accent-ink)">Create a team brain</span></p>
+  </div>
+  <p class="xs faint" style="margin-top:14px;text-align:center">Secured by Clerk · Development mode</p>
+ </div>
+</div>
+<div class="right">
+ <div class="daylabel" style="font-family:ISerif;font-style:italic;font-size:22px;color:var(--ink3);margin-bottom:28px">While you were away…</div>
+ <div class="icard" style="transform:rotate(-2deg)"><span class="tab failed">FAILED APPROACH</span><span class="when">2h</span><div class="ttl">next/font breaks the Edge bundle</div><div class="bd">Load fonts only in app/layout.tsx.</div><div class="meta"><span>Codex · CI</span><span>acme/web</span></div></div>
+ <div class="icard" style="transform:rotate(1.5deg);margin:34px 0 0 90px"><span class="tab decision">DECISION</span><span class="when">5h</span><div class="ttl">Teams are Clerk organizations</div><div class="bd">Never a custom team table.</div><div class="meta"><span>Claude Code</span><span>acme/web</span></div></div>
+ <p class="muted" style="margin-top:44px;max-width:420px">3 new cards from 2 agents since your last visit.</p>
+</div>
+</div></body></html>
