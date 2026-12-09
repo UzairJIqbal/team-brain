@@ -53,7 +53,7 @@ describe("agent keys", () => {
   test("create returns the raw key once and stores only its hash", async () => {
     const { t, orgA } = setup();
     const { keyId, rawKey, keyPrefix } = await newKey(orgA);
-    expect(rawKey).toMatch(/^tb_[A-Za-z0-9_-]{43}$/);
+    expect(rawKey).toMatch(/^tb_live_[A-Za-z0-9_-]{43}$/);
     expect(rawKey.startsWith(keyPrefix)).toBe(true);
 
     const stored = await t.run((ctx) => ctx.db.get(keyId));
