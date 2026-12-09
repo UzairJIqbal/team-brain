@@ -1,9 +1,13 @@
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-// Protects nothing by default; pages opt in with `await auth.protect()`.
+const isProtectedRoute = createRouteMatcher(["/onboarding(.*)"]);
+
+// Protects only the routes above; signed-out visitors go to /sign-in.
 // Keep /api/mcp unprotected: agents have no Clerk session and authenticate
 // with their Team Brain key, which Convex verifies.
-export default clerkMiddleware();
+export default clerkMiddleware(async (auth, req) => {
+  if (isProtectedRoute(req)) await auth.protect();
+});
 
 export const config = {
   matcher: [
