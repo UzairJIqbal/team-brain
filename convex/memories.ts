@@ -11,6 +11,7 @@ import {
 } from "./_generated/server";
 import { recordFirstCallIfNeeded, requireAgentKey, type AgentCaller } from "./agentKeys";
 import { requireOrg } from "./lib/auth";
+import { memoryCounts } from "./lib/counts";
 import { rateLimiter } from "./lib/limits";
 import {
   agentMemory,
@@ -20,6 +21,7 @@ import {
   orgRepoKey,
   publicMemory,
 } from "./lib/validators";
+import { deleteRecallEvents } from "./recallEvents";
 import { EMBEDDING_DIMENSIONS } from "./schema";
 
 type MemoryInput = Infer<typeof memoryInput>;
@@ -90,7 +92,7 @@ function textList(values: string[] | undefined, name: string, maxItems: number, 
   return [...new Set(list)];
 }
 
-function validateMemoryInput(input: MemoryInput) {
+function validateText(input: { title: string; body: string }) {
   const title = input.title.trim();
   const body = input.body.trim();
   if (!title) throw new ConvexError("title is required: one line naming what was learned.");
@@ -103,10 +105,13 @@ function validateMemoryInput(input: MemoryInput) {
       `body is too long: max ${LIMITS.bodyMax} characters, got ${body.length}. Keep only the essential facts.`,
     );
   }
+  return { title, body };
+}
+
+function validateMemoryInput(input: MemoryInput) {
   return {
     type: input.type,
-    title,
-    body,
+    ...validateText(input),
     repo: optionalText(input.repo, "repo", LIMITS.repoMax),
     files: textList(input.files, "files", LIMITS.filesMax, LIMITS.fileMax),
     commitSha: optionalText(input.commitSha, "commitSha", LIMITS.idMax),
@@ -136,14 +141,33 @@ async function insertMemory(
     searchText: `${fields.title}\n\n${fields.body}`,
     orgRepo: orgRepoKey(caller.orgId, fields.repo),
   });
-  // Over the embedding cap the memory is still saved; full text still finds it.
-  const embed = await rateLimiter.limit(ctx, "embed", { key: caller.orgId });
-  if (embed.ok) {
-    await ctx.scheduler.runAfter(0, internal.embeddings.embedMemory, { memoryId: id });
-  } else {
-    console.warn(`Embedding cap reached for org; memory ${id} saved without embedding`);
-  }
+  const doc = await ctx.db.get(id);
+  if (doc !== null) await memoryCounts.insert(ctx, doc);
+  await scheduleEmbedding(ctx, caller.orgId, id);
   return id;
+}
+
+// Over the embedding cap the memory is still saved; full text still finds it.
+async function scheduleEmbedding(ctx: MutationCtx, orgId: string, memoryId: Id<"memories">) {
+  const embed = await rateLimiter.limit(ctx, "embed", { key: orgId });
+  if (embed.ok) {
+    await ctx.scheduler.runAfter(0, internal.embeddings.embedMemory, { memoryId });
+  } else {
+    console.warn(`Embedding cap reached for org; memory ${memoryId} saved without embedding`);
+  }
+}
+
+// Patches a memory and moves it in the counts aggregate in the same
+// transaction. `replaceOrInsert` keeps writes working on rows the one-off
+// backfill hasn't reached yet.
+async function patchCounted(
+  ctx: MutationCtx,
+  old: Doc<"memories">,
+  fields: Partial<Doc<"memories">>,
+) {
+  await ctx.db.patch(old._id, fields);
+  const updated = await ctx.db.get(old._id);
+  if (updated !== null) await memoryCounts.replaceOrInsert(ctx, old, updated);
 }
 
 export const rememberWithKey = internalMutation({
@@ -176,7 +200,7 @@ export const supersedeWithKey = internalMutation({
       ...args.memory,
       repo: args.memory.repo?.trim() || old.repo,
     });
-    await ctx.db.patch(old._id, { supersededBy: newId });
+    await patchCounted(ctx, old, { supersededBy: newId });
     await recordFirstCallIfNeeded(ctx, caller, "supersede", 1);
     return newId;
   },
@@ -261,18 +285,28 @@ export const listDecisionsForOrg = internalQuery({
 
 // ---------- embeddings internals ----------
 
+// What gets embedded. setEmbedding compares against it to drop stale vectors.
+function embeddingText(m: { title: string; body: string }) {
+  return `${m.title}\n\n${m.body}`;
+}
+
 export const getForEmbedding = internalQuery({
   args: { memoryId: v.id("memories") },
   returns: v.union(v.null(), v.object({ text: v.string(), hasEmbedding: v.boolean() })),
   handler: async (ctx, args) => {
     const m = await ctx.db.get(args.memoryId);
     if (m === null) return null;
-    return { text: `${m.title}\n\n${m.body}`, hasEmbedding: m.embedding !== undefined };
+    return { text: embeddingText(m), hasEmbedding: m.embedding !== undefined };
   },
 });
 
 export const setEmbedding = internalMutation({
-  args: { memoryId: v.id("memories"), embedding: v.array(v.float64()) },
+  args: {
+    memoryId: v.id("memories"),
+    embedding: v.array(v.float64()),
+    // The text the vector was made from. A person may have edited the card since.
+    text: v.string(),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     if (args.embedding.length !== EMBEDDING_DIMENSIONS) {
@@ -280,7 +314,7 @@ export const setEmbedding = internalMutation({
     }
     // The memory may have been deleted while the embedding was being made.
     const m = await ctx.db.get(args.memoryId);
-    if (m !== null) {
+    if (m !== null && embeddingText(m) === args.text) {
       await ctx.db.patch(m._id, { embedding: args.embedding });
     }
     return null;
@@ -316,29 +350,101 @@ export const consumeEmbed = internalMutation({
 
 // ---------- dashboard ----------
 
+// Active cards, newest first, or best match first with `search`. Type, agent
+// and status are filtered after the index, so pages may be short; the cursor
+// still advances.
 export const list = query({
   args: {
     paginationOpts: paginationOptsValidator,
     repo: v.optional(v.string()),
     type: v.optional(memoryType),
+    agentKeyId: v.optional(v.id("agentKeys")),
+    search: v.optional(v.string()),
   },
   returns: paginationResultValidator(publicMemory),
   handler: async (ctx, args) => {
     const { orgId } = await requireOrg(ctx);
     const repo = args.repo?.trim() || undefined;
-    const indexed =
-      repo === undefined
-        ? ctx.db.query("memories").withIndex("by_orgId", (q) => q.eq("orgId", orgId))
-        : ctx.db
-            .query("memories")
-            .withIndex("by_orgId_and_repo", (q) => q.eq("orgId", orgId).eq("repo", repo));
-    const ordered = indexed.order("desc");
-    const type = args.type;
-    const result = await (type === undefined
-      ? ordered
-      : ordered.filter((q) => q.eq(q.field("type"), type))
-    ).paginate(args.paginationOpts);
+    const search = args.search?.trim().slice(0, 200) || undefined;
+    const { type, agentKeyId } = args;
+    let result;
+    if (search !== undefined) {
+      result = await ctx.db
+        .query("memories")
+        .withSearchIndex("search_text", (q) => {
+          const scoped = q.search("searchText", search).eq("orgId", orgId);
+          return repo === undefined ? scoped : scoped.eq("repo", repo);
+        })
+        .filter((q) =>
+          q.and(
+            q.eq(q.field("supersededBy"), undefined),
+            type === undefined ? true : q.eq(q.field("type"), type),
+            agentKeyId === undefined ? true : q.eq(q.field("agentKeyId"), agentKeyId),
+          ),
+        )
+        .paginate(args.paginationOpts);
+    } else {
+      // Every predicate but the agent sits in the index range; each index
+      // keeps newest-first order because all its fields are matched exactly.
+      const active = ctx.db.query("memories");
+      const indexed =
+        repo === undefined
+          ? type === undefined
+            ? active.withIndex("by_orgId_and_supersededBy", (q) =>
+                q.eq("orgId", orgId).eq("supersededBy", undefined),
+              )
+            : active.withIndex("by_orgId_and_supersededBy_and_type", (q) =>
+                q.eq("orgId", orgId).eq("supersededBy", undefined).eq("type", type),
+              )
+          : type === undefined
+            ? active.withIndex("by_orgId_and_repo_and_supersededBy", (q) =>
+                q.eq("orgId", orgId).eq("repo", repo).eq("supersededBy", undefined),
+              )
+            : active.withIndex("by_orgId_and_repo_and_supersededBy_and_type", (q) =>
+                q.eq("orgId", orgId).eq("repo", repo).eq("supersededBy", undefined).eq("type", type),
+              );
+      const ordered = indexed.order("desc");
+      result = await (
+        agentKeyId === undefined
+          ? ordered
+          : ordered.filter((q) => q.eq(q.field("agentKeyId"), agentKeyId))
+      ).paginate(args.paginationOpts);
+    }
     return { ...result, page: result.page.map(toPublicMemory) };
+  },
+});
+
+const TYPES: MemoryType[] = ["decision", "failed_approach", "convention", "gotcha"];
+
+// Active cards per type for the filter pills, optionally within one repo.
+export const counts = query({
+  args: { repo: v.optional(v.string()) },
+  returns: v.object({
+    all: v.number(),
+    decision: v.number(),
+    failed_approach: v.number(),
+    convention: v.number(),
+    gotcha: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    const { orgId } = await requireOrg(ctx);
+    const repo = args.repo?.trim() || undefined;
+    const [decision, failed_approach, convention, gotcha] = await memoryCounts.countBatch(
+      ctx,
+      TYPES.map((type) => ({
+        namespace: orgId,
+        bounds: {
+          prefix: repo === undefined ? ([1, type] as [number, string]) : ([1, type, repo] as const),
+        },
+      })),
+    );
+    return {
+      all: decision + failed_approach + convention + gotcha,
+      decision,
+      failed_approach,
+      convention,
+      gotcha,
+    };
   },
 });
 
@@ -352,8 +458,102 @@ export const get = query({
   },
 });
 
-// Only people delete, from the dashboard. A memory this one replaced becomes
-// active again, since its replacement is gone.
+const REPLACED_MAX = 5;
+const RECALLS_LATEST = 5;
+const RECALLS_COUNT_MAX = 100;
+
+const recallRow = v.object({
+  _id: v.id("recallEvents"),
+  _creationTime: v.number(),
+  agentLabel: v.string(),
+  query: v.string(),
+});
+
+// Everything the detail panel shows for one card in the caller's team.
+// Takes the id as a string because it comes from the page URL; a malformed or
+// foreign id returns null instead of throwing.
+export const detail = query({
+  args: { id: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      memory: publicMemory,
+      replaced: v.array(publicMemory),
+      replacedBy: v.optional(v.object({ _id: v.id("memories"), title: v.string() })),
+      recalls: v.object({
+        count: v.number(),
+        capped: v.boolean(),
+        latest: v.array(recallRow),
+      }),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const { orgId } = await requireOrg(ctx);
+    const id = ctx.db.normalizeId("memories", args.id);
+    const m = id === null ? null : await ctx.db.get(id);
+    if (m === null || m.orgId !== orgId) return null;
+
+    const replaced = await ctx.db
+      .query("memories")
+      .withIndex("by_supersededBy", (q) => q.eq("supersededBy", m._id))
+      .order("desc")
+      .take(REPLACED_MAX);
+
+    const next = m.supersededBy === undefined ? null : await ctx.db.get(m.supersededBy);
+    const replacedBy =
+      next !== null && next.orgId === orgId ? { _id: next._id, title: next.title } : undefined;
+
+    const recalls = await ctx.db
+      .query("recallEvents")
+      .withIndex("by_memoryId", (q) => q.eq("memoryId", m._id))
+      .order("desc")
+      .take(RECALLS_COUNT_MAX + 1);
+
+    return {
+      memory: toPublicMemory(m),
+      replaced: replaced.filter((r) => r.orgId === orgId).map(toPublicMemory),
+      replacedBy,
+      recalls: {
+        count: Math.min(recalls.length, RECALLS_COUNT_MAX),
+        capped: recalls.length > RECALLS_COUNT_MAX,
+        latest: recalls.slice(0, RECALLS_LATEST).map((r) => ({
+          _id: r._id,
+          _creationTime: r._creationTime,
+          agentLabel: r.agentLabel,
+          query: r.query,
+        })),
+      },
+    };
+  },
+});
+
+// People fix a card's type and wording from the dashboard. Provenance (agent,
+// repo, commit, session, files) records who wrote it, so it isn't editable.
+export const update = mutation({
+  args: { id: v.id("memories"), type: memoryType, title: v.string(), body: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { orgId } = await requireOrg(ctx);
+    const m = await ctx.db.get(args.id);
+    if (m === null || m.orgId !== orgId) {
+      throw new ConvexError("Memory not found");
+    }
+    const { title, body } = validateText(args);
+    const textChanged = title !== m.title || body !== m.body;
+    await patchCounted(ctx, m, {
+      type: args.type,
+      title,
+      body,
+      searchText: `${title}\n\n${body}`,
+      ...(textChanged ? { embedding: undefined } : {}),
+    });
+    if (textChanged) await scheduleEmbedding(ctx, orgId, m._id);
+    return null;
+  },
+});
+
+// Only people delete, from the dashboard. A memory this one replaced moves up
+// to this one's replacement, or becomes active again if there is none.
 export const remove = mutation({
   args: { id: v.id("memories") },
   returns: v.null(),
@@ -368,9 +568,34 @@ export const remove = mutation({
       .withIndex("by_supersededBy", (q) => q.eq("supersededBy", m._id))
       .take(100);
     for (const old of replaced) {
-      await ctx.db.patch(old._id, { supersededBy: undefined });
+      await patchCounted(ctx, old, { supersededBy: m.supersededBy });
     }
+    await deleteRecallEvents(ctx, m._id);
+    await memoryCounts.deleteIfExists(ctx, m);
     await ctx.db.delete(m._id);
+    return null;
+  },
+});
+
+const BACKFILL_BATCH = 200;
+
+// One-off: loads memories written before the counts aggregate existed.
+// `npx convex run memories:backfillCounts` once per deployment; safe to re-run.
+export const backfillCounts = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("memories")
+      .paginate({ numItems: BACKFILL_BATCH, cursor: args.cursor ?? null });
+    for (const doc of page.page) {
+      await memoryCounts.insertIfDoesNotExist(ctx, doc);
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.memories.backfillCounts, {
+        cursor: page.continueCursor,
+      });
+    }
     return null;
   },
 });

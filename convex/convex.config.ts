@@ -1,5 +1,6 @@
 import { defineApp } from "convex/server";
 import { v } from "convex/values";
+import aggregate from "@convex-dev/aggregate/convex.config";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config";
 
 const app = defineApp({
@@ -12,5 +13,7 @@ const app = defineApp({
 
 // Per-organization daily caps on remember and embedding calls.
 app.use(rateLimiter);
+// Card counts per type and repo for the dashboard filter pills.
+app.use(aggregate);
 
 export default app;

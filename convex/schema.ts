@@ -29,6 +29,11 @@ export default defineSchema({
     .index("by_orgId", ["orgId"])
     .index("by_orgId_and_repo", ["orgId", "repo"])
     .index("by_supersededBy", ["supersededBy"])
+    // Active cards newest first for the dashboard, with and without type/repo.
+    .index("by_orgId_and_supersededBy", ["orgId", "supersededBy"])
+    .index("by_orgId_and_supersededBy_and_type", ["orgId", "supersededBy", "type"])
+    .index("by_orgId_and_repo_and_supersededBy", ["orgId", "repo", "supersededBy"])
+    .index("by_orgId_and_repo_and_supersededBy_and_type", ["orgId", "repo", "supersededBy", "type"])
     .vectorIndex("by_embedding", {
       vectorField: "embedding",
       dimensions: EMBEDDING_DIMENSIONS,
@@ -38,6 +43,19 @@ export default defineSchema({
       searchField: "searchText",
       filterFields: ["orgId", "repo"],
     }),
+
+  // One row per memory an agent got back from recall or list_decisions, for
+  // "Recalled N times" on the dashboard. Written after the response is sent.
+  recallEvents: defineTable({
+    orgId: v.string(),
+    memoryId: v.id("memories"),
+    agentKeyId: v.id("agentKeys"),
+    agentLabel: v.string(),
+    // The recall query (trimmed), or the tool name for list_decisions.
+    query: v.string(),
+  })
+    .index("by_memoryId", ["memoryId"])
+    .index("by_orgId", ["orgId"]),
 
   agentKeys: defineTable({
     orgId: v.string(),
