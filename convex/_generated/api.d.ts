@@ -11,12 +11,14 @@
 import type * as agentKeys from "../agentKeys.js";
 import type * as embeddings from "../embeddings.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_counts from "../lib/counts.js";
 import type * as lib_keys from "../lib/keys.js";
 import type * as lib_limits from "../lib/limits.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as mcp from "../mcp.js";
 import type * as memories from "../memories.js";
 import type * as onboarding from "../onboarding.js";
+import type * as recallEvents from "../recallEvents.js";
 
 import type {
   ApiFromModules,
@@ -28,12 +30,14 @@ declare const fullApi: ApiFromModules<{
   agentKeys: typeof agentKeys;
   embeddings: typeof embeddings;
   "lib/auth": typeof lib_auth;
+  "lib/counts": typeof lib_counts;
   "lib/keys": typeof lib_keys;
   "lib/limits": typeof lib_limits;
   "lib/validators": typeof lib_validators;
   mcp: typeof mcp;
   memories: typeof memories;
   onboarding: typeof onboarding;
+  recallEvents: typeof recallEvents;
 }>;
 
 /**
@@ -64,4 +68,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  aggregate: import("@convex-dev/aggregate/_generated/component.js").ComponentApi<"aggregate">;
 };

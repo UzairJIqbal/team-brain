@@ -1,10 +1,14 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const isProtectedRoute = createRouteMatcher(["/onboarding(.*)"]);
-// Onboarding steps 2 and 3 read team data, so they need an active team.
-// /onboarding itself (step 1) works with or without one.
-const needsTeam = createRouteMatcher(["/onboarding/key(.*)", "/onboarding/connect(.*)"]);
+const isProtectedRoute = createRouteMatcher(["/onboarding(.*)", "/memories(.*)"]);
+// Dashboard screens and onboarding steps 2 and 3 read team data, so they need
+// an active team. /onboarding itself (step 1) works with or without one.
+const needsTeam = createRouteMatcher([
+  "/memories(.*)",
+  "/onboarding/key(.*)",
+  "/onboarding/connect(.*)",
+]);
 
 // Protects only the routes above; signed-out visitors go to /sign-in.
 // Keep /api/mcp unprotected: agents have no Clerk session and authenticate

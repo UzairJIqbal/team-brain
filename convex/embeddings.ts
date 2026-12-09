@@ -80,7 +80,11 @@ export const embedMemory = internalAction({
     if (memory === null || memory.hasEmbedding) return null;
     const embedding = await embedText(memory.text, "RETRIEVAL_DOCUMENT");
     if (embedding !== null) {
-      await ctx.runMutation(internal.memories.setEmbedding, { memoryId: args.memoryId, embedding });
+      await ctx.runMutation(internal.memories.setEmbedding, {
+        memoryId: args.memoryId,
+        embedding,
+        text: memory.text,
+      });
     }
     return null;
   },
@@ -109,11 +113,11 @@ export const backfillEmbeddings = internalAction({
         !memory.hasEmbedding &&
         (await ctx.runMutation(internal.memories.consumeEmbed, { orgId }));
       const embedding = allowed ? await embedText(memory.text, "RETRIEVAL_DOCUMENT") : null;
-      if (embedding === null) {
+      if (embedding === null || memory === null) {
         skipped++;
         continue;
       }
-      await ctx.runMutation(internal.memories.setEmbedding, { memoryId, embedding });
+      await ctx.runMutation(internal.memories.setEmbedding, { memoryId, embedding, text: memory.text });
       embedded++;
     }
     return { embedded, skipped };

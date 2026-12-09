@@ -12,7 +12,6 @@ import { rateLimiter } from "./lib/limits";
 import { agentMemory, LIMITS, memoryInput, memoryType, orgRepoKey } from "./lib/validators";
 
 type AgentMemory = Infer<typeof agentMemory>;
-
 const QUERY_MAX = 1000;
 const OVERFETCH = 3;
 // Reciprocal rank fusion constant; the usual default.
@@ -107,13 +106,27 @@ export const recall = action({
     }
 
     const results = fuse([textHits, vectorHits]).slice(0, limit);
+    await logRecalls(ctx, caller, query, results);
     await logFirstCall(ctx, caller, "recall", results.length);
     return results;
   },
 });
 
+// Records which cards the agent got back, for "Recalled N times". Scheduled,
+// so the agent's response never waits on the write.
+async function logRecalls(ctx: ActionCtx, caller: AgentCaller, query: string, items: AgentMemory[]) {
+  if (items.length === 0) return;
+  await ctx.scheduler.runAfter(0, internal.recallEvents.log, {
+    orgId: caller.orgId,
+    agentKeyId: caller.keyId,
+    agentLabel: caller.label,
+    query,
+    memoryIds: items.map((m) => m.id),
+  });
+}
+
 // Marks the key connected (onboarding step 3) on its first successful read.
-// Scheduled, so the agent's response never waits on the write.
+// Scheduled, like logRecalls, so the response doesn't wait.
 async function logFirstCall(
   ctx: ActionCtx,
   caller: AgentCaller,
@@ -160,6 +173,7 @@ export const listDecisions = action({
       repo: args.repo?.trim() || undefined,
       paginationOpts: { numItems, cursor: args.cursor ?? null },
     });
+    await logRecalls(ctx, caller, "list_decisions", result.page);
     await logFirstCall(ctx, caller, "list_decisions", result.page.length);
     return { items: result.page, nextCursor: result.isDone ? null : result.continueCursor };
   },
