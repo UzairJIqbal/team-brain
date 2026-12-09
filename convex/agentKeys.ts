@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -8,9 +8,11 @@ import {
   query,
   type MutationCtx,
 } from "./_generated/server";
-import { requireOrg } from "./lib/auth";
+import { requireAdmin, requireOrg } from "./lib/auth";
 import { generateRawKey, hashKey } from "./lib/keys";
-import { LIMITS } from "./lib/validators";
+import { LIMITS, mcpTool } from "./lib/validators";
+
+type McpTool = Infer<typeof mcpTool>;
 
 const KEYS_LIST_MAX = 100;
 const LAST_USED_RESOLUTION_MS = 60_000;
@@ -23,7 +25,20 @@ const publicKey = v.object({
   createdBy: v.string(),
   lastUsedAt: v.optional(v.number()),
   revokedAt: v.optional(v.number()),
+  savedWhere: v.optional(v.string()),
 });
+
+const firstCall = v.object({ tool: mcpTool, resultCount: v.number(), at: v.number() });
+
+// Trimmed note, or undefined to clear it.
+function cleanSavedWhere(value: string | undefined): string | undefined {
+  const note = value?.trim();
+  if (!note) return undefined;
+  if (note.length > LIMITS.savedWhereMax) {
+    throw new ConvexError(`"Where did you save it?" must be at most ${LIMITS.savedWhereMax} characters.`);
+  }
+  return note;
+}
 
 // Dashboard: the organization's keys, newest first. Never returns keyHash.
 export const list = query({
@@ -44,21 +59,24 @@ export const list = query({
       createdBy: k.createdBy,
       lastUsedAt: k.lastUsedAt,
       revokedAt: k.revokedAt,
+      savedWhere: k.savedWhere,
     }));
   },
 });
 
 // Dashboard: create a key and return the raw value exactly once. An action,
 // not a mutation, because only actions get real (unseeded) randomness.
+// Admins only.
 export const create = action({
-  args: { label: v.string() },
+  args: { label: v.string(), savedWhere: v.optional(v.string()) },
   returns: v.object({ keyId: v.id("agentKeys"), rawKey: v.string(), keyPrefix: v.string() }),
   handler: async (ctx, args) => {
-    await requireOrg(ctx);
+    await requireAdmin(ctx);
     const { rawKey, keyPrefix } = generateRawKey();
     const keyHash = await hashKey(rawKey);
     const keyId: Id<"agentKeys"> = await ctx.runMutation(internal.agentKeys.insert, {
       label: args.label,
+      savedWhere: args.savedWhere,
       keyPrefix,
       keyHash,
     });
@@ -69,10 +87,15 @@ export const create = action({
 // Called by `create`. Re-derives the org from the caller's identity, which
 // actions pass through to the mutations they run.
 export const insert = internalMutation({
-  args: { label: v.string(), keyPrefix: v.string(), keyHash: v.string() },
+  args: {
+    label: v.string(),
+    savedWhere: v.optional(v.string()),
+    keyPrefix: v.string(),
+    keyHash: v.string(),
+  },
   returns: v.id("agentKeys"),
   handler: async (ctx, args) => {
-    const { orgId, userId } = await requireOrg(ctx);
+    const { orgId, userId } = await requireAdmin(ctx);
     const label = args.label.trim();
     if (!label || label.length > LIMITS.labelMax) {
       throw new ConvexError(`Label must be 1 to ${LIMITS.labelMax} characters.`);
@@ -80,6 +103,7 @@ export const insert = internalMutation({
     return await ctx.db.insert("agentKeys", {
       orgId,
       label,
+      savedWhere: cleanSavedWhere(args.savedWhere),
       keyPrefix: args.keyPrefix,
       keyHash: args.keyHash,
       createdBy: userId,
@@ -87,12 +111,12 @@ export const insert = internalMutation({
   },
 });
 
-// Dashboard: revoke a key. It fails on its next use.
+// Dashboard: revoke a key. It fails on its next use. Admins only.
 export const revoke = mutation({
   args: { keyId: v.id("agentKeys") },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { orgId } = await requireOrg(ctx);
+    const { orgId } = await requireAdmin(ctx);
     const key = await ctx.db.get(args.keyId);
     if (key === null || key.orgId !== orgId) {
       throw new ConvexError("Key not found");
@@ -104,7 +128,77 @@ export const revoke = mutation({
   },
 });
 
-export type AgentCaller = { keyId: Id<"agentKeys">; orgId: string; label: string };
+// Dashboard: set or clear the "Where did you save it?" note. Admins only.
+export const setSavedWhere = mutation({
+  args: { keyId: v.id("agentKeys"), savedWhere: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { orgId } = await requireAdmin(ctx);
+    const key = await ctx.db.get(args.keyId);
+    if (key === null || key.orgId !== orgId) {
+      throw new ConvexError("Key not found");
+    }
+    await ctx.db.patch(key._id, { savedWhere: cleanSavedWhere(args.savedWhere) });
+    return null;
+  },
+});
+
+// Onboarding step 3: has this key made its first call yet? Reactive, so the
+// page flips from "Waiting" to "Connected" on its own.
+export const connection = query({
+  args: { keyId: v.id("agentKeys") },
+  returns: v.object({
+    label: v.string(),
+    revoked: v.boolean(),
+    firstCall: v.union(firstCall, v.null()),
+  }),
+  handler: async (ctx, args) => {
+    const { orgId } = await requireOrg(ctx);
+    const key = await ctx.db.get(args.keyId);
+    if (key === null || key.orgId !== orgId) {
+      throw new ConvexError("Key not found");
+    }
+    return {
+      label: key.label,
+      revoked: key.revokedAt !== undefined,
+      firstCall: key.firstCall ?? null,
+    };
+  },
+});
+
+// For write tools: record the first call in the same transaction as the write.
+export async function recordFirstCallIfNeeded(
+  ctx: MutationCtx,
+  caller: AgentCaller,
+  tool: McpTool,
+  resultCount: number,
+) {
+  if (!caller.firstCallPending) return;
+  await ctx.db.patch(caller.keyId, { firstCall: { tool, resultCount, at: Date.now() } });
+}
+
+// For read tools, scheduled after the response. Writes only if still empty,
+// so racing first calls keep whichever landed first.
+export const recordFirstCall = internalMutation({
+  args: { keyId: v.id("agentKeys"), tool: mcpTool, resultCount: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const key = await ctx.db.get(args.keyId);
+    if (key === null || key.firstCall !== undefined) return null;
+    await ctx.db.patch(key._id, {
+      firstCall: { tool: args.tool, resultCount: args.resultCount, at: Date.now() },
+    });
+    return null;
+  },
+});
+
+export type AgentCaller = {
+  keyId: Id<"agentKeys">;
+  orgId: string;
+  label: string;
+  // True until the key's first successful call has been recorded.
+  firstCallPending: boolean;
+};
 
 // The one place an agent's team is decided: from its verified key, never from
 // anything the caller says. Throws before any data is touched.
@@ -121,14 +215,24 @@ export async function requireAgentKey(ctx: MutationCtx, keyHash: string): Promis
   if (key.lastUsedAt === undefined || now - key.lastUsedAt > LAST_USED_RESOLUTION_MS) {
     await ctx.db.patch(key._id, { lastUsedAt: now });
   }
-  return { keyId: key._id, orgId: key.orgId, label: key.label };
+  return {
+    keyId: key._id,
+    orgId: key.orgId,
+    label: key.label,
+    firstCallPending: key.firstCall === undefined,
+  };
 }
 
 // For MCP actions that only read (recall, listDecisions): verify the key and
 // mark it used, then hand back the org to scope the reads.
 export const authenticate = internalMutation({
   args: { keyHash: v.string() },
-  returns: v.object({ keyId: v.id("agentKeys"), orgId: v.string(), label: v.string() }),
+  returns: v.object({
+    keyId: v.id("agentKeys"),
+    orgId: v.string(),
+    label: v.string(),
+    firstCallPending: v.boolean(),
+  }),
   handler: async (ctx, args) => {
     return await requireAgentKey(ctx, args.keyHash);
   },

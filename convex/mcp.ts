@@ -4,7 +4,8 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action } from "./_generated/server";
+import { action, type ActionCtx } from "./_generated/server";
+import type { AgentCaller } from "./agentKeys";
 import { embeddingsEnabled, embedText } from "./embeddings";
 import { hashKey } from "./lib/keys";
 import { rateLimiter } from "./lib/limits";
@@ -70,9 +71,10 @@ export const recall = action({
     const limit = clamp(args.limit, LIMITS.recallDefault, LIMITS.recallMax);
     const repo = args.repo?.trim() || undefined;
 
-    const { orgId }: { orgId: string } = await ctx.runMutation(internal.agentKeys.authenticate, {
+    const caller: AgentCaller = await ctx.runMutation(internal.agentKeys.authenticate, {
       keyHash: await hashKey(args.apiKey),
     });
+    const { orgId } = caller;
     const candidates = limit * OVERFETCH;
 
     const textHits: AgentMemory[] = await ctx.runQuery(internal.memories.textSearch, {
@@ -104,9 +106,27 @@ export const recall = action({
       }
     }
 
-    return fuse([textHits, vectorHits]).slice(0, limit);
+    const results = fuse([textHits, vectorHits]).slice(0, limit);
+    await logFirstCall(ctx, caller, "recall", results.length);
+    return results;
   },
 });
+
+// Marks the key connected (onboarding step 3) on its first successful read.
+// Scheduled, so the agent's response never waits on the write.
+async function logFirstCall(
+  ctx: ActionCtx,
+  caller: AgentCaller,
+  tool: "recall" | "list_decisions",
+  resultCount: number,
+) {
+  if (!caller.firstCallPending) return;
+  await ctx.scheduler.runAfter(0, internal.agentKeys.recordFirstCall, {
+    keyId: caller.keyId,
+    tool,
+    resultCount,
+  });
+}
 
 // Reciprocal rank fusion: items ranked high by either search rise to the top.
 function fuse(rankings: AgentMemory[][]): AgentMemory[] {
@@ -131,15 +151,16 @@ export const listDecisions = action({
   returns: v.object({ items: v.array(agentMemory), nextCursor: v.union(v.string(), v.null()) }),
   handler: async (ctx, args) => {
     const numItems = clamp(args.limit, LIMITS.pageDefault, LIMITS.pageMax);
-    const { orgId }: { orgId: string } = await ctx.runMutation(internal.agentKeys.authenticate, {
+    const caller: AgentCaller = await ctx.runMutation(internal.agentKeys.authenticate, {
       keyHash: await hashKey(args.apiKey),
     });
     const result: { page: AgentMemory[]; isDone: boolean; continueCursor: string } =
       await ctx.runQuery(internal.memories.listDecisionsForOrg, {
-      orgId,
+      orgId: caller.orgId,
       repo: args.repo?.trim() || undefined,
       paginationOpts: { numItems, cursor: args.cursor ?? null },
     });
+    await logFirstCall(ctx, caller, "list_decisions", result.page.length);
     return { items: result.page, nextCursor: result.isDone ? null : result.continueCursor };
   },
 });

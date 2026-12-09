@@ -20,6 +20,14 @@ export const memoryInput = v.object({
   tags: v.optional(v.array(v.string())),
 });
 
+// The four MCP tools, as recorded in an agent key's first call.
+export const mcpTool = v.union(
+  v.literal("remember"),
+  v.literal("recall"),
+  v.literal("list_decisions"),
+  v.literal("supersede"),
+);
+
 // Validators can't check string length, so caps are enforced in code.
 export const LIMITS = {
   titleMax: 200,
@@ -31,6 +39,7 @@ export const LIMITS = {
   tagMax: 50,
   idMax: 100,
   labelMax: 100,
+  savedWhereMax: 100,
   recallDefault: 5,
   recallMax: 20,
   recallBodyMax: 500,
