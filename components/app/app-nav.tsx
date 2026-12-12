@@ -20,7 +20,7 @@ const tabs: { name: string; href?: string }[] = [
   { name: "Recall", href: "/recall" },
   { name: "Agents and keys", href: "/keys" },
   { name: "Connect", href: "/connect" },
-  { name: "Eval" },
+  { name: "Eval", href: "/eval" },
 ]
 
 /** "Live" while Convex is connected; "Reconnecting" once a live link drops. */
