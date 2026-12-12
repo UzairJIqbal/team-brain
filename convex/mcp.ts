@@ -62,55 +62,112 @@ export const recall = action({
   },
   returns: v.array(agentMemory),
   handler: async (ctx, args) => {
-    const query = args.query.trim();
-    if (!query) throw new ConvexError("query is required: describe the task you are starting.");
-    if (query.length > QUERY_MAX) {
-      throw new ConvexError(`query is too long: max ${QUERY_MAX} characters.`);
-    }
-    const limit = clamp(args.limit, LIMITS.recallDefault, LIMITS.recallMax);
-    const repo = args.repo?.trim() || undefined;
-
+    const search = parseRecallArgs(args);
     const caller: AgentCaller = await ctx.runMutation(internal.agentKeys.authenticate, {
       keyHash: await hashKey(args.apiKey),
     });
-    const { orgId } = caller;
-    const candidates = limit * OVERFETCH;
-
-    const textHits: AgentMemory[] = await ctx.runQuery(internal.memories.textSearch, {
-      orgId,
-      query,
-      repo,
-      types: args.types,
-      limit: candidates,
-    });
-
-    // Vector half: skipped (text-only recall) without a Gemini key, over the
-    // daily embedding cap, or if the embedding call fails.
-    let vectorHits: AgentMemory[] = [];
-    if (embeddingsEnabled()) {
-      const status = await rateLimiter.limit(ctx, "embed", { key: orgId });
-      const vector = status.ok ? await embedText(query, "RETRIEVAL_QUERY") : null;
-      if (vector !== null) {
-        const results = await ctx.vectorSearch("memories", "by_embedding", {
-          vector,
-          limit: candidates,
-          filter: (q) =>
-            repo === undefined ? q.eq("orgId", orgId) : q.eq("orgRepo", orgRepoKey(orgId, repo)),
-        });
-        vectorHits = await ctx.runQuery(internal.memories.hydrate, {
-          orgId,
-          ids: results.map((r) => r._id),
-          types: args.types,
-        });
-      }
-    }
-
-    const results = fuse([textHits, vectorHits]).slice(0, limit);
-    await logRecalls(ctx, caller, query, results);
+    const { hits } = await searchMemories(ctx, caller.orgId, search);
+    const results = hits.map((h) => h.memory);
+    await logRecalls(ctx, caller, search.query, results);
     await logFirstCall(ctx, caller, "recall", results.length);
     return results;
   },
 });
+
+type RecallSearch = {
+  query: string;
+  repo: string | undefined;
+  types: Infer<typeof memoryType>[] | undefined;
+  limit: number;
+};
+
+// Validates and normalizes recall's arguments. Shared with the dashboard's
+// recall playground, so both reject the same inputs.
+export function parseRecallArgs(args: {
+  query: string;
+  repo?: string;
+  types?: Infer<typeof memoryType>[];
+  limit?: number;
+}): RecallSearch {
+  const query = args.query.trim();
+  if (!query) throw new ConvexError("query is required: describe the task you are starting.");
+  if (query.length > QUERY_MAX) {
+    throw new ConvexError(`query is too long: max ${QUERY_MAX} characters.`);
+  }
+  return {
+    query,
+    repo: args.repo?.trim() || undefined,
+    types: args.types,
+    limit: clamp(args.limit, LIMITS.recallDefault, LIMITS.recallMax),
+  };
+}
+
+export type RecallHit = {
+  memory: AgentMemory;
+  // Fused rank score scaled to 0..1: 1 means first in every search that ran.
+  score: number;
+  matched: { vector: boolean; text: boolean };
+};
+
+export type RecallSearchResult = {
+  hits: RecallHit[];
+  // Matches left out because a newer memory replaced them.
+  hidden: number;
+  // "off": no Gemini key; "capped": daily embedding cap; "failed": Gemini errored.
+  vector: "used" | "off" | "capped" | "failed";
+};
+
+// The search behind the MCP `recall` tool: full text and vector search, fused.
+// The vector half is skipped (text-only recall) without a Gemini key, over the
+// daily embedding cap, or if the embedding call fails.
+export async function searchMemories(
+  ctx: ActionCtx,
+  orgId: string,
+  { query, repo, types, limit }: RecallSearch,
+  // Extra gate on the vector half, checked before the shared `embed` cap so a
+  // refusal doesn't spend it. The playground uses it for its own slice.
+  mayEmbed: () => Promise<boolean> = async () => true,
+): Promise<RecallSearchResult> {
+  const candidates = limit * OVERFETCH;
+
+  const text: { hits: AgentMemory[]; hiddenIds: Id<"memories">[] } = await ctx.runQuery(
+    internal.memories.textSearch,
+    { orgId, query, repo, types, limit: candidates },
+  );
+
+  let vector: RecallSearchResult["vector"] = "off";
+  let vectorHalf: { hits: AgentMemory[]; hiddenIds: Id<"memories">[] } = { hits: [], hiddenIds: [] };
+  if (embeddingsEnabled()) {
+    const allowed = (await mayEmbed()) && (await rateLimiter.limit(ctx, "embed", { key: orgId })).ok;
+    vector = allowed ? "failed" : "capped";
+    const embedding = allowed ? await embedText(query, "RETRIEVAL_QUERY") : null;
+    if (embedding !== null) {
+      vector = "used";
+      const results = await ctx.vectorSearch("memories", "by_embedding", {
+        vector: embedding,
+        limit: candidates,
+        filter: (q) =>
+          repo === undefined ? q.eq("orgId", orgId) : q.eq("orgRepo", orgRepoKey(orgId, repo)),
+      });
+      vectorHalf = await ctx.runQuery(internal.memories.hydrate, {
+        orgId,
+        ids: results.map((r) => r._id),
+        types,
+      });
+    }
+  }
+
+  const rankings = [text.hits, vectorHalf.hits];
+  const hits = fuse(rankings, vector === "used" ? 2 : 1).slice(0, limit).map((h) => ({
+    ...h,
+    matched: {
+      text: text.hits.some((m) => m.id === h.memory.id),
+      vector: vectorHalf.hits.some((m) => m.id === h.memory.id),
+    },
+  }));
+  const hidden = new Set([...text.hiddenIds, ...vectorHalf.hiddenIds]).size;
+  return { hits, hidden, vector };
+}
 
 // Records which cards the agent got back, for "Recalled N times". Scheduled,
 // so the agent's response never waits on the write.
@@ -142,16 +199,20 @@ async function logFirstCall(
 }
 
 // Reciprocal rank fusion: items ranked high by either search rise to the top.
-function fuse(rankings: AgentMemory[][]): AgentMemory[] {
-  const scores = new Map<string, { item: AgentMemory; score: number }>();
+// Scores are divided by the best possible total (first in all `searches`).
+function fuse(rankings: AgentMemory[][], searches: number) {
+  const scores = new Map<string, { memory: AgentMemory; score: number }>();
   for (const ranking of rankings) {
-    ranking.forEach((item, rank) => {
-      const entry = scores.get(item.id) ?? { item, score: 0 };
+    ranking.forEach((memory, rank) => {
+      const entry = scores.get(memory.id) ?? { memory, score: 0 };
       entry.score += 1 / (RRF_K + rank + 1);
-      scores.set(item.id, entry);
+      scores.set(memory.id, entry);
     });
   }
-  return [...scores.values()].sort((a, b) => b.score - a.score).map((e) => e.item);
+  const best = searches / (RRF_K + 1);
+  return [...scores.values()]
+    .sort((a, b) => b.score - a.score)
+    .map((e) => ({ memory: e.memory, score: Math.min(1, e.score / best) }));
 }
 
 export const listDecisions = action({

@@ -19,6 +19,7 @@ import type * as mcp from "../mcp.js";
 import type * as memories from "../memories.js";
 import type * as memoryReplace from "../memoryReplace.js";
 import type * as onboarding from "../onboarding.js";
+import type * as playground from "../playground.js";
 import type * as recallEvents from "../recallEvents.js";
 
 import type {
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   memories: typeof memories;
   memoryReplace: typeof memoryReplace;
   onboarding: typeof onboarding;
+  playground: typeof playground;
   recallEvents: typeof recallEvents;
 }>;
 

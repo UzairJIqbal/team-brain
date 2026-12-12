@@ -965,3 +965,80 @@ describe("onboarding", () => {
     ).rejects.toThrow(/at most 100/);
   });
 });
+
+describe("recall playground", () => {
+  async function seed(s: Setup) {
+    const { rawKey: keyA } = await newKey(s.orgA);
+    const { rawKey: keyB } = await newKey(s.orgB);
+    const { id: oldId } = await s.t.action(api.mcp.remember, { apiKey: keyA, ...memory });
+    await s.t.action(api.mcp.remember, {
+      apiKey: keyB,
+      type: "decision",
+      title: "Org B codegen secret plan",
+      body: "Org B private decision about codegen.",
+    });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    return { keyA, oldId };
+  }
+
+  test("returns scored hits for the caller's org only, without logging recalls", async () => {
+    const s = setup();
+    await seed(s);
+    const res = await s.orgA.action(api.playground.recall, { query: "codegen" });
+    expect(res.hits.length).toBe(1);
+    expect(res.hits[0].memory.title).toBe(memory.title);
+    expect(res.hits[0].score).toBeGreaterThan(0);
+    expect(res.hits[0].score).toBeLessThanOrEqual(1);
+    expect(res.hits[0].matched.text).toBe(true);
+    expect(res.hidden).toBe(0);
+    expect(res.tookMs).toBeGreaterThanOrEqual(0);
+    const events = await s.t.run((ctx) => ctx.db.query("recallEvents").collect());
+    expect(events).toEqual([]);
+  });
+
+  test("counts superseded matches as hidden", async () => {
+    const s = setup();
+    const { keyA, oldId } = await seed(s);
+    await s.t.action(api.mcp.supersede, {
+      apiKey: keyA,
+      oldId,
+      type: "failed_approach",
+      title: "Codegen via pnpm exec instead",
+      body: "Use pnpm exec for codegen.",
+    });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    const res = await s.orgA.action(api.playground.recall, { query: "codegen" });
+    expect(res.hits.map((h) => h.memory.id)).not.toContain(oldId);
+    expect(res.hidden).toBe(1);
+  });
+
+  test("requires a signed-in org member", async () => {
+    const s = setup();
+    await expect(s.t.action(api.playground.recall, { query: "codegen" })).rejects.toThrow();
+  });
+});
+
+describe("recall playground limits and repos", () => {
+  test("throttles searches per person with a readable message", async () => {
+    const s = setup();
+    for (let i = 0; i < 10; i++) await s.orgA.action(api.playground.recall, { query: "codegen" });
+    await expect(s.orgA.action(api.playground.recall, { query: "codegen" })).rejects.toThrow(/Too many searches/);
+    // Another person on the same team has their own allowance.
+    const other = s.t.withIdentity({ subject: "user_c", o: { id: "org_a", rol: "member" } });
+    await expect(other.action(api.playground.recall, { query: "codegen" })).resolves.toBeDefined();
+  });
+
+  test("lists distinct repos for the caller's org only", async () => {
+    const s = setup();
+    const { rawKey: keyA } = await newKey(s.orgA);
+    const { rawKey: keyB } = await newKey(s.orgB);
+    await s.t.action(api.mcp.remember, { apiKey: keyA, ...memory });
+    await s.t.action(api.mcp.remember, { apiKey: keyA, ...memory, title: "Second", repo: "acme/web" });
+    await s.t.action(api.mcp.remember, { apiKey: keyA, ...memory, title: "Third", repo: "acme/api" });
+    await s.t.action(api.mcp.remember, { apiKey: keyA, ...memory, title: "No repo", repo: undefined });
+    await s.t.action(api.mcp.remember, { apiKey: keyB, ...memory, repo: "other/secret" });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await s.orgA.query(api.playground.repos, {})).toEqual(["acme/api", "acme/web"]);
+    await expect(s.t.query(api.playground.repos, {})).rejects.toThrow();
+  });
+});

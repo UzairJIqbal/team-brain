@@ -17,7 +17,7 @@ const tab = "flex h-full shrink-0 items-center border-b-2 px-3 font-medium white
 // inert, so nothing 404s.
 const tabs: { name: string; href?: string }[] = [
   { name: "Memories", href: "/memories" },
-  { name: "Recall" },
+  { name: "Recall", href: "/recall" },
   { name: "Agents and keys", href: "/keys" },
   { name: "Connect", href: "/connect" },
   { name: "Eval" },
