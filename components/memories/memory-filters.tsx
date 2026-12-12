@@ -139,4 +139,4 @@ function MemoryFilters({
   )
 }
 
-export { MemoryFilters }
+export { ChipSelect, MemoryFilters }

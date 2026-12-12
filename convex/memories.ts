@@ -208,7 +208,23 @@ export const supersedeWithKey = internalMutation({
 
 // ---------- reading (recall internals) ----------
 
-// Full text half of recall. Returns active memories, best match first.
+// What a recall half returns: the active matches in rank order, plus the ids of
+// matches left out only because a newer memory replaced them.
+const recallHalf = v.object({ hits: v.array(agentMemory), hiddenIds: v.array(v.id("memories")) });
+
+function recallHalfOf(docs: Doc<"memories">[], orgId: string, types: MemoryType[] | undefined) {
+  const hits: Doc<"memories">[] = [];
+  const hiddenIds: Id<"memories">[] = [];
+  for (const m of docs) {
+    if (isRecallable(m, orgId, types)) hits.push(m);
+    else if (m.orgId === orgId && m.supersededBy !== undefined && matchesTypes(m, types)) {
+      hiddenIds.push(m._id);
+    }
+  }
+  return { hits: hits.map(toAgentMemory), hiddenIds };
+}
+
+// Full text half of recall. Best match first.
 export const textSearch = internalQuery({
   args: {
     orgId: v.string(),
@@ -217,16 +233,16 @@ export const textSearch = internalQuery({
     types: v.optional(v.array(memoryType)),
     limit: v.number(),
   },
-  returns: v.array(agentMemory),
+  returns: recallHalf,
   handler: async (ctx, args) => {
-    const hits = await ctx.db
+    const docs = await ctx.db
       .query("memories")
       .withSearchIndex("search_text", (q) => {
         const scoped = q.search("searchText", args.query).eq("orgId", args.orgId);
         return args.repo === undefined ? scoped : scoped.eq("repo", args.repo);
       })
       .take(args.limit);
-    return hits.filter((m) => isRecallable(m, args.orgId, args.types)).map(toAgentMemory);
+    return recallHalfOf(docs, args.orgId, args.types);
   },
 });
 
@@ -237,21 +253,23 @@ export const hydrate = internalQuery({
     ids: v.array(v.id("memories")),
     types: v.optional(v.array(memoryType)),
   },
-  returns: v.array(agentMemory),
+  returns: recallHalf,
   handler: async (ctx, args) => {
     const docs = await Promise.all(args.ids.map((id) => ctx.db.get(id)));
-    return docs
-      .filter((m): m is Doc<"memories"> => m !== null && isRecallable(m, args.orgId, args.types))
-      .map(toAgentMemory);
+    return recallHalfOf(
+      docs.filter((m): m is Doc<"memories"> => m !== null),
+      args.orgId,
+      args.types,
+    );
   },
 });
 
+function matchesTypes(m: Doc<"memories">, types: MemoryType[] | undefined) {
+  return types === undefined || types.length === 0 || types.includes(m.type);
+}
+
 function isRecallable(m: Doc<"memories">, orgId: string, types: MemoryType[] | undefined) {
-  return (
-    m.orgId === orgId &&
-    m.supersededBy === undefined &&
-    (types === undefined || types.length === 0 || types.includes(m.type))
-  );
+  return m.orgId === orgId && m.supersededBy === undefined && matchesTypes(m, types);
 }
 
 // Active decisions and conventions, newest first. Pages may be short because
