@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 import Link from "next/link"
-import { useMutation } from "convex/react"
+import { useMutation, usePaginatedQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { ConvexError } from "convex/values"
 import { XIcon } from "lucide-react"
@@ -198,6 +198,105 @@ function EditForm({
   )
 }
 
+const PICKER_SIZE = 8
+
+/**
+ * Lets a person retire the open card by choosing the card that replaces it.
+ * Lists active cards (searchable) from the same query as the catalog.
+ */
+function ReplacePicker({
+  detail,
+  onDone,
+  onReplaced,
+}: {
+  detail: Detail
+  onDone: () => void
+  onReplaced: (newId: string) => void
+}) {
+  const id = useId()
+  const m = detail.memory
+  const markReplaced = useMutation(api.memoryReplace.markReplaced)
+  const [search, setSearch] = useState("")
+  const [chosen, setChosen] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const [formError, setFormError] = useState<string>()
+  const { results, status } = usePaginatedQuery(
+    api.memories.list,
+    { search: search.trim() || undefined },
+    { initialNumItems: PICKER_SIZE + 1 },
+  )
+  const options = results.filter((r) => r._id !== m._id).slice(0, PICKER_SIZE)
+
+  async function confirm() {
+    if (!chosen) return
+    setBusy(true)
+    setFormError(undefined)
+    try {
+      await markReplaced({ id: m._id, replacedById: chosen as typeof m._id })
+      onReplaced(chosen)
+    } catch (err) {
+      setFormError(errorText(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3">
+      <h3 id={`${id}-heading`} className="type-h3">
+        Which card replaces this one?
+      </h3>
+      <Input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search cards"
+        aria-label="Search for the replacement card"
+      />
+      <fieldset className="flex flex-col gap-2" disabled={busy}>
+        <legend className="sr-only">Replacement card</legend>
+        {status === "LoadingFirstPage" ? (
+          <Skeleton className="h-16 w-full" />
+        ) : options.length === 0 ? (
+          <p className="type-small text-ink-3">No other active cards match.</p>
+        ) : (
+          options.map((o) => (
+            <label
+              key={o._id}
+              className="flex cursor-pointer items-start gap-2.5 rounded-control border border-line px-3 py-2 has-checked:border-lamp"
+            >
+              <input
+                type="radio"
+                name={`${id}-replacement`}
+                value={o._id}
+                checked={chosen === o._id}
+                onChange={() => setChosen(o._id)}
+                className="mt-1"
+              />
+              <span className="flex min-w-0 flex-col gap-1">
+                <MemoryTypeBadge type={o.type} className="self-start" />
+                <span className="type-small wrap-break-word">{o.title}</span>
+              </span>
+            </label>
+          ))
+        )}
+      </fieldset>
+      {formError && (
+        <p role="alert" className="type-small text-destructive">
+          {formError}
+        </p>
+      )}
+      <div className="flex items-center gap-2">
+        <Button type="button" onClick={confirm} disabled={busy || !chosen}>
+          Mark as replaced
+        </Button>
+        <Button type="button" variant="outline" onClick={onDone} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 function Details({
   detail,
   now,
@@ -314,6 +413,7 @@ function MemoryDetail({
   hrefFor,
   onClose,
   onDeleted,
+  onReplaced,
 }: {
   detail: Detail | null | undefined
   variant: Variant
@@ -321,8 +421,10 @@ function MemoryDetail({
   hrefFor: (id: string) => string
   onClose: () => void
   onDeleted: () => void
+  onReplaced: (newId: string) => void
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [pickingId, setPickingId] = useState<string | null>(null)
 
   if (detail === undefined) {
     return (
@@ -353,10 +455,18 @@ function MemoryDetail({
 
   const m = detail.memory
   const editing = editingId === m._id
-  const editButton = !editing && (
-    <Button variant="outline" size="sm" onClick={() => setEditingId(m._id)}>
-      Edit
-    </Button>
+  const picking = pickingId === m._id
+  const editButton = !editing && !picking && (
+    <span className="flex gap-2">
+      {m.supersededBy === undefined && (
+        <Button variant="outline" size="sm" onClick={() => setPickingId(m._id)}>
+          Mark as replaced
+        </Button>
+      )}
+      <Button variant="outline" size="sm" onClick={() => setEditingId(m._id)}>
+        Edit
+      </Button>
+    </span>
   )
 
   const superseded = m.supersededBy !== undefined && (
@@ -391,6 +501,17 @@ function MemoryDetail({
   ) : (
     <>
       {superseded}
+      {picking && (
+        <ReplacePicker
+          key={m._id}
+          detail={detail}
+          onDone={() => setPickingId(null)}
+          onReplaced={(newId) => {
+            setPickingId(null)
+            onReplaced(newId)
+          }}
+        />
+      )}
       <Details detail={detail} now={now} hrefFor={hrefFor} />
     </>
   )

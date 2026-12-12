@@ -756,6 +756,52 @@ describe("dashboard counts, detail and edits", () => {
     expect(stored?.repo).toBe("acme/web");
   });
 
+  test("a person can mark a card as replaced, within their team and between active cards", async () => {
+    const s = setup();
+    const { rawKey, failed, decision } = await seed(s);
+    const zero = { all: 0, decision: 0, failed_approach: 0, convention: 0, gotcha: 0 };
+
+    await s.orgA.mutation(api.memoryReplace.markReplaced, { id: failed, replacedById: decision });
+
+    const old = await s.orgA.query(api.memories.detail, { id: failed });
+    expect(old?.replacedBy).toEqual({ _id: decision, title: "Zod at the edge, validators inside" });
+    const next = await s.orgA.query(api.memories.detail, { id: decision });
+    expect(next?.replaced.map((m) => m._id)).toEqual([failed]);
+    const listed = await s.orgA.query(api.memories.list, { paginationOpts: page });
+    expect(listed.page.map((m) => m._id)).toEqual([decision]);
+    expect(await s.orgA.query(api.memories.counts, {})).toEqual({ ...zero, all: 1, decision: 1 });
+    const recalled = await s.t.action(api.mcp.recall, { apiKey: rawKey, query: "pnpm dlx codegen" });
+    expect(recalled.map((m) => m.id)).not.toContain(failed);
+
+    // Not itself, not twice, and not onto a card that is already retired.
+    await expect(
+      s.orgA.mutation(api.memoryReplace.markReplaced, { id: decision, replacedById: decision }),
+    ).rejects.toThrow(/can't replace itself/);
+    await expect(
+      s.orgA.mutation(api.memoryReplace.markReplaced, { id: failed, replacedById: decision }),
+    ).rejects.toThrow(/already replaced/);
+    await expect(
+      s.orgA.mutation(api.memoryReplace.markReplaced, { id: decision, replacedById: failed }),
+    ).rejects.toThrow(/replaced too/);
+  });
+
+  test("another team can't mark a card as replaced, on either side", async () => {
+    const s = setup();
+    const { failed, decision } = await seed(s);
+    const { rawKey } = await newKey(s.orgB);
+    const { id: bCard } = await s.t.action(api.mcp.remember, { apiKey: rawKey, ...memory });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    await expect(
+      s.orgB.mutation(api.memoryReplace.markReplaced, { id: failed, replacedById: bCard }),
+    ).rejects.toThrow(/Memory not found/);
+    await expect(
+      s.orgB.mutation(api.memoryReplace.markReplaced, { id: bCard, replacedById: decision }),
+    ).rejects.toThrow(/Memory not found/);
+    expect((await s.orgA.query(api.memories.get, { id: failed }))?.supersededBy).toBeUndefined();
+    expect((await s.orgB.query(api.memories.get, { id: bCard }))?.supersededBy).toBeUndefined();
+  });
+
   test("an embedding made from text that has since been edited is dropped", async () => {
     const s = setup();
     const { failed } = await seed(s);
