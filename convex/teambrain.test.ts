@@ -1042,3 +1042,45 @@ describe("recall playground limits and repos", () => {
     await expect(s.t.query(api.playground.repos, {})).rejects.toThrow();
   });
 });
+
+describe("eval runs", () => {
+  const task = (taskKey: string, withoutRepeated: boolean, withRepeated: boolean) => ({
+    taskKey,
+    mistake: `Mistake ${taskKey}`,
+    memoryType: "gotcha" as const,
+    withoutRepeated,
+    withRepeated,
+    scoredBy: "auto" as const,
+  });
+  const run = (tasks: ReturnType<typeof task>[]) => ({
+    name: "Dec run",
+    taskSetVersion: "v1",
+    frozenOn: "Dec 20",
+    settings: "same for both runs",
+    tasks,
+  });
+
+  test("derives paired stats and scopes them to the team", async () => {
+    const { orgA, orgB } = setup();
+    const tasks = [
+      ...Array.from({ length: 13 }, (_, i) => task(`T${i + 1}`, true, false)),
+      task("T14", false, true),
+      ...Array.from({ length: 5 }, (_, i) => task(`T${i + 15}`, true, true)),
+      ...Array.from({ length: 21 }, (_, i) => task(`T${i + 20}`, false, false)),
+    ];
+    await orgA.mutation(api.evals.importRun, run(tasks));
+    const latest = await orgA.query(api.evals.latest, {});
+    expect(latest?.stats).toMatchObject({ total: 40, withoutRepeated: 18, withRepeated: 6, fixed: 13, hurt: 1, same: 26 });
+    expect(latest?.stats.pValue).toBeCloseTo(0.0033, 3);
+    expect(await orgB.query(api.evals.latest, {})).toBeNull();
+  });
+
+  test("members can't import, duplicate keys are refused", async () => {
+    const { t, orgA } = setup();
+    const member = t.withIdentity({ subject: "user_m", o: { id: "org_a", rol: "org:member" } });
+    await expect(member.mutation(api.evals.importRun, run([task("T1", true, false)]))).rejects.toThrow();
+    await expect(
+      orgA.mutation(api.evals.importRun, run([task("T1", true, false), task("T1", false, false)])),
+    ).rejects.toThrow(/Duplicate/);
+  });
+});

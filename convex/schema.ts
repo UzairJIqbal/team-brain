@@ -81,4 +81,31 @@ export default defineSchema({
   })
     .index("by_keyHash", ["keyHash"])
     .index("by_orgId", ["orgId"]),
+
+  // One paired eval run: the same task set run with and without memory.
+  // Stats are derived from the tasks when read, never stored.
+  evalRuns: defineTable({
+    orgId: v.string(),
+    name: v.string(),
+    // "v1", and when that task set was frozen ("Dec 20").
+    taskSetVersion: v.string(),
+    frozenOn: v.string(),
+    // Model and settings, same for both runs.
+    settings: v.string(),
+    // Clerk user id of the importer.
+    importedBy: v.optional(v.string()),
+  }).index("by_orgId", ["orgId"]),
+
+  evalTasks: defineTable({
+    runId: v.id("evalRuns"),
+    orgId: v.string(),
+    taskKey: v.string(),
+    mistake: v.string(),
+    // The kind of memory that should have been recalled.
+    memoryType,
+    // true = the agent repeated the mistake.
+    withoutRepeated: v.boolean(),
+    withRepeated: v.boolean(),
+    scoredBy: v.union(v.literal("auto"), v.literal("judge")),
+  }).index("by_runId", ["runId"]),
 });
