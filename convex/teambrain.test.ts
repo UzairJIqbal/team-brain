@@ -5,7 +5,8 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { hashKey } from "./lib/keys";
-import schema from "./schema";
+import { rateLimiter as appLimiter } from "./lib/limits";
+import schema, { EMBEDDING_DIMENSIONS } from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
 
@@ -356,6 +357,147 @@ describe("recall, listDecisions and supersede", () => {
     ).rejects.toThrow(/No memory with id/);
     const untouched = await s.orgA.query(api.memories.get, { id: decisionA });
     expect(untouched?.supersededBy).toBeUndefined();
+  });
+});
+
+describe("embeddings and hybrid recall", () => {
+  // A fake Gemini: text containing "codegen" or "ZZQ" maps to one direction, so
+  // "ZZQ" finds the codegen memories by meaning only, with no shared word.
+  const vectorFor = (text: string) => {
+    const vector = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
+    vector[/codegen|ZZQ/.test(text) ? 0 : 1] = 1;
+    return vector;
+  };
+  const geminiOk = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    const { content } = JSON.parse(String(init?.body));
+    return Response.json({ embedding: { values: vectorFor(content.parts[0].text) } });
+  });
+
+  beforeEach(() => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    geminiOk.mockClear();
+    vi.stubGlobal("fetch", geminiOk);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function twoTeams() {
+    const s = setup();
+    const { rawKey: keyA } = await newKey(s.orgA);
+    const { rawKey: keyB } = await newKey(s.orgB);
+    const { id: idA } = await s.t.action(api.mcp.remember, { apiKey: keyA, ...memory });
+    const { id: idB } = await s.t.action(api.mcp.remember, {
+      apiKey: keyB,
+      ...memory,
+      title: "Org B codegen secret plan",
+    });
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
+    return { ...s, keyA, keyB, idA, idB };
+  }
+
+  test("a saved memory gets its embedding in the background", async () => {
+    const { orgA, idA } = await twoTeams();
+    expect((await orgA.query(api.memories.get, { id: idA }))?.hasEmbedding).toBe(true);
+  });
+
+  test("recall finds a memory by meaning alone, only in the caller's org", async () => {
+    const { t, keyA, keyB, idA, idB } = await twoTeams();
+    const a = await t.action(api.mcp.recall, { apiKey: keyA, query: "ZZQ" });
+    expect(a.map((m) => m.id)).toEqual([idA]);
+    const b = await t.action(api.mcp.recall, { apiKey: keyB, query: "ZZQ" });
+    expect(b.map((m) => m.id)).toEqual([idB]);
+  });
+
+  test("vector hits skip superseded memories and honour repo and type", async () => {
+    const { t, keyA, idA } = await twoTeams();
+    const { id: newId } = await t.action(api.mcp.supersede, {
+      apiKey: keyA,
+      oldId: idA,
+      ...memory,
+      title: "Use the local codegen binary",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const hits = await t.action(api.mcp.recall, { apiKey: keyA, query: "ZZQ" });
+    expect(hits.map((m) => m.id)).toEqual([newId]);
+    const otherRepo = await t.action(api.mcp.recall, { apiKey: keyA, query: "ZZQ", repo: "acme/api" });
+    expect(otherRepo).toEqual([]);
+    const otherType = await t.action(api.mcp.recall, { apiKey: keyA, query: "ZZQ", types: ["decision"] });
+    expect(otherType).toEqual([]);
+  });
+
+  test("a text and vector match is returned once", async () => {
+    const { t, keyA, idA } = await twoTeams();
+    const hits = await t.action(api.mcp.recall, { apiKey: keyA, query: "codegen" });
+    expect(hits.map((m) => m.id)).toEqual([idA]);
+  });
+
+  test.each([
+    ["HTTP 500", () => new Response("down", { status: 500 })],
+    ["a malformed body", () => Response.json({ nope: true })],
+    ["a network error", () => Promise.reject(new Error("offline"))],
+  ])("Gemini failing (%s) still saves the memory, and text recall finds it", async (_name, reply) => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply()));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { t, orgA } = setup();
+    const { rawKey } = await newKey(orgA);
+    const { id } = await t.action(api.mcp.remember, { apiKey: rawKey, ...memory });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect((await orgA.query(api.memories.get, { id }))?.hasEmbedding).toBe(false);
+    const hits = await t.action(api.mcp.recall, { apiKey: rawKey, query: "codegen" });
+    expect(hits.map((m) => m.id)).toEqual([id]);
+  });
+
+  test("over the embedding cap the memory is still saved, with no Gemini call", async () => {
+    const { t, orgA } = setup();
+    const { rawKey } = await newKey(orgA);
+    await t.run((ctx) => appLimiter.limit(ctx, "embed", { key: "org_a", count: 500 }));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const { id } = await t.action(api.mcp.remember, { apiKey: rawKey, ...memory });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await orgA.query(api.memories.get, { id }))?.hasEmbedding).toBe(false);
+    const hits = await t.action(api.mcp.recall, { apiKey: rawKey, query: "codegen" });
+    expect(hits.map((m) => m.id)).toEqual([id]);
+    expect(geminiOk).not.toHaveBeenCalled();
+  });
+});
+
+describe("listDecisions paging", () => {
+  test("decisions buried under newer gotchas are all reached through the cursor", async () => {
+    const { t, orgA } = setup();
+    const { rawKey } = await newKey(orgA);
+    const decisions: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const { id } = await t.action(api.mcp.remember, {
+        apiKey: rawKey,
+        type: i === 1 ? "convention" : "decision",
+        title: `rule ${i}`,
+        body: "A rule the team follows.",
+        repo: "acme/web",
+      });
+      decisions.push(id);
+    }
+    for (let i = 0; i < 30; i++) {
+      await t.action(api.mcp.remember, { apiKey: rawKey, ...memory, title: `trap ${i}`, type: "gotcha" });
+    }
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let pages = 0; pages < 20; pages++) {
+      const page: { items: { id: string }[]; nextCursor: string | null } = await t.action(
+        api.mcp.listDecisions,
+        { apiKey: rawKey, repo: "acme/web", limit: 2, cursor },
+      );
+      seen.push(...page.items.map((i) => i.id));
+      cursor = page.nextCursor;
+      if (cursor === null) break;
+    }
+    expect(cursor).toBeNull();
+    expect(seen).toEqual([...decisions].reverse());
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
   });
 });
 
