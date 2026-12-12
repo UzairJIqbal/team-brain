@@ -26,14 +26,15 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 
-import { lastUsedLabel, shortPersonName } from "./format"
+import { lastUsedLabel, retiresLabel, shortPersonName } from "./format"
 import { KeysTable, type KeyRow } from "./keys-table"
 import { NewKeyDialog } from "./new-key-dialog"
 import { RevokeKeyDialog } from "./revoke-key-dialog"
+import { RotateKeyDialog } from "./rotate-key-dialog"
 
 type AgentKey = Pick<
   Doc<"agentKeys">,
-  "_id" | "_creationTime" | "label" | "keyPrefix" | "createdBy" | "lastUsedAt" | "revokedAt" | "savedWhere"
+  "_id" | "_creationTime" | "label" | "keyPrefix" | "createdBy" | "lastUsedAt" | "revokedAt" | "retireAt" | "savedWhere"
 >
 
 const shell = "flex flex-col gap-5 px-4 pt-7 pb-8 sm:px-8"
@@ -90,7 +91,15 @@ function KeysSkeleton() {
   )
 }
 
-function KeyActions({ agentKey, onRevoke }: { agentKey: AgentKey; onRevoke: () => void }) {
+function KeyActions({
+  agentKey,
+  onRotate,
+  onRevoke,
+}: {
+  agentKey: AgentKey
+  onRotate: () => void
+  onRevoke: () => void
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -116,6 +125,9 @@ function KeyActions({ agentKey, onRevoke }: { agentKey: AgentKey; onRevoke: () =
             <DropdownMenuSeparator />
           </>
         )}
+        {agentKey.retireAt === undefined && (
+          <DropdownMenuItem onClick={onRotate}>Rotate key</DropdownMenuItem>
+        )}
         <DropdownMenuItem variant="destructive" onClick={onRevoke}>
           Revoke key
         </DropdownMenuItem>
@@ -131,6 +143,7 @@ function KeysPage() {
   const { orgRole } = useAuth()
   const isAdmin = orgRole === "org:admin"
   const [revoking, setRevoking] = useState<{ keyId: Id<"agentKeys">; label: string } | null>(null)
+  const [rotating, setRotating] = useState<{ keyId: Id<"agentKeys">; label: string } | null>(null)
 
   const newKey = (
     <NewKeyDialog
@@ -149,26 +162,42 @@ function KeysPage() {
 
   if (keys === undefined || now === null) return <KeysSkeleton />
 
-  // Active keys newest first, then revoked keys by most recent revocation.
+  // A rotated-out key whose grace window has passed fails like a revoked one.
+  const endedAt = (k: AgentKey) =>
+    k.revokedAt ?? (k.retireAt !== undefined && k.retireAt <= now ? k.retireAt : undefined)
+
+  // Active keys newest first, then ended keys by most recent end.
   const sorted = [...keys].sort((a, b) => {
-    if ((a.revokedAt === undefined) !== (b.revokedAt === undefined)) {
-      return a.revokedAt === undefined ? -1 : 1
-    }
-    return (b.revokedAt ?? b._creationTime) - (a.revokedAt ?? a._creationTime)
+    const ea = endedAt(a)
+    const eb = endedAt(b)
+    if ((ea === undefined) !== (eb === undefined)) return ea === undefined ? -1 : 1
+    return (eb ?? b._creationTime) - (ea ?? a._creationTime)
   })
 
-  const rows: KeyRow[] = sorted.map((k) => ({
-    id: k._id,
-    label: k.label,
-    prefix: `${k.keyPrefix}…`,
-    lastUsed: k.revokedAt !== undefined ? "Never again" : lastUsedLabel(k.lastUsedAt, now),
-    createdBy: names === null ? "…" : (names.get(k.createdBy) ?? "Former member"),
-    revoked: k.revokedAt !== undefined ? `Revoked ${shortDate(k.revokedAt, now)}` : undefined,
-    actions:
-      isAdmin && k.revokedAt === undefined ? (
-        <KeyActions agentKey={k} onRevoke={() => setRevoking({ keyId: k._id, label: k.label })} />
-      ) : undefined,
-  }))
+  const rows: KeyRow[] = sorted.map((k) => {
+    const ended = endedAt(k)
+    const retiring = ended === undefined && k.retireAt !== undefined
+    const used = lastUsedLabel(k.lastUsedAt, now)
+    return {
+      id: k._id,
+      label: k.label,
+      prefix: `${k.keyPrefix}…`,
+      lastUsed: ended !== undefined ? "Never again" : retiring ? `${used} · ${retiresLabel(k.retireAt!, now)}` : used,
+      createdBy: names === null ? "…" : (names.get(k.createdBy) ?? "Former member"),
+      revoked:
+        ended === undefined
+          ? undefined
+          : `${k.revokedAt !== undefined ? "Revoked" : "Retired"} ${shortDate(ended, now)}`,
+      actions:
+        isAdmin && ended === undefined ? (
+          <KeyActions
+            agentKey={k}
+            onRotate={() => setRotating({ keyId: k._id, label: k.label })}
+            onRevoke={() => setRevoking({ keyId: k._id, label: k.label })}
+          />
+        ) : undefined,
+    }
+  })
 
   return (
     <div className={shell}>
@@ -186,6 +215,9 @@ function KeysPage() {
         <KeysTable rows={rows} />
       )}
       {footnote}
+      {rotating && (
+        <RotateKeyDialog keyId={rotating.keyId} label={rotating.label} onClose={() => setRotating(null)} />
+      )}
       {revoking && (
         <RevokeKeyDialog
           keyId={revoking.keyId}

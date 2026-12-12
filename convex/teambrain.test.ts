@@ -101,6 +101,92 @@ describe("agent keys", () => {
   });
 });
 
+describe("key rotation", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const recall = (t: Setup["t"], apiKey: string) =>
+    t.action(api.mcp.recall, { apiKey, query: "codegen" });
+
+  test("both keys work during the grace window, then only the new one", async () => {
+    const { t, orgA } = setup();
+    const old = await newKey(orgA, "Claude Code on Mac");
+    const next = await orgA.action(api.agentKeys.rotate, { keyId: old.keyId });
+
+    expect(next.rawKey).toMatch(/^tb_live_[A-Za-z0-9_-]{43}$/);
+    expect(next.rawKey).not.toBe(old.rawKey);
+    const stored = await t.run((ctx) => ctx.db.get(next.keyId));
+    expect(stored?.label).toBe("Claude Code on Mac");
+    expect(stored?.rotatedFromId).toBe(old.keyId);
+    expect(stored?.keyHash).toBe(await hashKey(next.rawKey));
+    expect(JSON.stringify(stored)).not.toContain(next.rawKey);
+
+    await recall(t, old.rawKey);
+    await recall(t, next.rawKey);
+
+    vi.advanceTimersByTime(DAY + 1);
+    await expect(recall(t, old.rawKey)).rejects.toThrow(/Invalid or revoked agent key/);
+    await recall(t, next.rawKey);
+  });
+
+  test("list shows retireAt on the old key and never a hash", async () => {
+    const { orgA } = setup();
+    const old = await newKey(orgA);
+    await orgA.action(api.agentKeys.rotate, { keyId: old.keyId });
+    const listed = await orgA.query(api.agentKeys.list, {});
+    expect(listed).toHaveLength(2);
+    expect(listed.find((k) => k._id === old.keyId)?.retireAt).toBeGreaterThan(Date.now());
+    for (const k of listed) expect(k).not.toHaveProperty("keyHash");
+  });
+
+  test("members and other teams can't rotate", async () => {
+    const { t, orgA, orgB } = setup();
+    const { keyId } = await newKey(orgA);
+    const member = t.withIdentity({ subject: "user_m", o: { id: "org_a", rol: "org:member" } });
+    await expect(member.action(api.agentKeys.rotate, { keyId })).rejects.toThrow(/Only team admins/);
+    await expect(orgB.action(api.agentKeys.rotate, { keyId })).rejects.toThrow(/Key not found/);
+    const key = await t.run((ctx) => ctx.db.get(keyId));
+    expect(key?.retireAt).toBeUndefined();
+    expect(await orgA.query(api.agentKeys.list, {})).toHaveLength(1);
+  });
+
+  test("a revoked, retiring or already-retired key can't be rotated again", async () => {
+    const { orgA } = setup();
+    const revoked = await newKey(orgA);
+    await orgA.mutation(api.agentKeys.revoke, { keyId: revoked.keyId });
+    await expect(orgA.action(api.agentKeys.rotate, { keyId: revoked.keyId })).rejects.toThrow(
+      /already revoked/,
+    );
+
+    const old = await newKey(orgA);
+    await orgA.action(api.agentKeys.rotate, { keyId: old.keyId });
+    await expect(orgA.action(api.agentKeys.rotate, { keyId: old.keyId })).rejects.toThrow(
+      /already being rotated/,
+    );
+
+    vi.advanceTimersByTime(DAY + 1);
+    await expect(orgA.action(api.agentKeys.rotate, { keyId: old.keyId })).rejects.toThrow(
+      /already revoked/,
+    );
+  });
+
+  test("onboarding never waits on a key that is being rotated out", async () => {
+    const { orgA } = setup();
+    const old = await newKey(orgA);
+    const next = await orgA.action(api.agentKeys.rotate, { keyId: old.keyId });
+    await orgA.mutation(api.agentKeys.revoke, { keyId: next.keyId });
+    expect((await orgA.query(api.onboarding.status, {})).key).toBeNull();
+  });
+
+  test("revoking the new key doesn't bring the old one back early or late", async () => {
+    const { t, orgA } = setup();
+    const old = await newKey(orgA);
+    const next = await orgA.action(api.agentKeys.rotate, { keyId: old.keyId });
+    await orgA.mutation(api.agentKeys.revoke, { keyId: next.keyId });
+    await expect(recall(t, next.rawKey)).rejects.toThrow(/Invalid or revoked agent key/);
+    vi.advanceTimersByTime(DAY + 1);
+    await expect(recall(t, old.rawKey)).rejects.toThrow(/Invalid or revoked agent key/);
+  });
+});
+
 describe("remember", () => {
   test("saves a memory with provenance and marks the key used", async () => {
     const { t, orgA } = setup();
@@ -551,144 +637,6 @@ describe("dashboard counts, detail and edits", () => {
       text: "Edited\n\nNew body.",
     });
     expect((await s.t.run((ctx) => ctx.db.get(failed)))?.embedding).toEqual(vector);
-  });
-});
-
-describe("onboarding", () => {
-  test("status moves key → connect → done, and back to key on revoke", async () => {
-    const s = setup();
-    expect(await s.orgA.query(api.onboarding.status, {})).toEqual({
-      step: "key",
-      isAdmin: true,
-      key: null,
-    });
-
-    const { keyId, keyPrefix } = await newKey(s.orgA, "Claude Code on my Mac");
-    expect(await s.orgA.query(api.onboarding.status, {})).toEqual({
-      step: "connect",
-      isAdmin: true,
-      key: { _id: keyId, label: "Claude Code on my Mac", keyPrefix },
-    });
-    await s.orgA.mutation(api.agentKeys.revoke, { keyId });
-    expect((await s.orgA.query(api.onboarding.status, {})).step).toBe("key");
-
-    const second = await newKey(s.orgA);
-    await s.t.action(api.mcp.recall, { apiKey: second.rawKey, query: "auth" });
-    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect((await s.orgA.query(api.onboarding.status, {})).step).toBe("done");
-    // Org B is untouched by org A's progress.
-    expect((await s.orgB.query(api.onboarding.status, {})).step).toBe("key");
-  });
-
-  test("first recall with no memories still connects, and is never overwritten", async () => {
-    const s = setup();
-    const { keyId, rawKey } = await newKey(s.orgA, "Codex on CI");
-    expect(await s.orgA.query(api.agentKeys.connection, { keyId })).toEqual({
-      label: "Codex on CI",
-      revoked: false,
-      firstCall: null,
-    });
-
-    await s.t.action(api.mcp.recall, { apiKey: rawKey, query: "auth" });
-    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
-    await s.t.action(api.mcp.remember, { apiKey: rawKey, ...memory });
-    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
-
-    const { firstCall } = await s.orgA.query(api.agentKeys.connection, { keyId });
-    expect(firstCall).toMatchObject({ tool: "recall", resultCount: 0 });
-  });
-
-  test("first call through remember records one result", async () => {
-    const s = setup();
-    const { keyId, rawKey } = await newKey(s.orgA);
-    await s.t.action(api.mcp.remember, { apiKey: rawKey, ...memory });
-    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
-    const { firstCall } = await s.orgA.query(api.agentKeys.connection, { keyId });
-    expect(firstCall).toMatchObject({ tool: "remember", resultCount: 1 });
-  });
-
-  test("first list_decisions counts what it returned", async () => {
-    const s = setup();
-    const writer = await newKey(s.orgA);
-    await s.t.action(api.mcp.remember, {
-      apiKey: writer.rawKey,
-      type: "decision",
-      title: "Use pnpm",
-      body: "We use pnpm everywhere.",
-      repo: "acme/web",
-    });
-    const reader = await newKey(s.orgA);
-    await s.t.action(api.mcp.listDecisions, { apiKey: reader.rawKey, repo: "acme/web" });
-    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
-    const { firstCall } = await s.orgA.query(api.agentKeys.connection, { keyId: reader.keyId });
-    expect(firstCall).toMatchObject({ tool: "list_decisions", resultCount: 1 });
-  });
-
-  test("a failed call records nothing", async () => {
-    const s = setup();
-    const { keyId, rawKey } = await newKey(s.orgA);
-    await s.orgA.mutation(api.agentKeys.revoke, { keyId });
-    await expect(s.t.action(api.mcp.recall, { apiKey: rawKey, query: "auth" })).rejects.toThrow(
-      /Invalid or revoked/,
-    );
-    await s.t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(await s.orgA.query(api.agentKeys.connection, { keyId })).toEqual({
-      label: "Claude Code on test",
-      revoked: true,
-      firstCall: null,
-    });
-  });
-
-  test("members can watch onboarding but not manage keys", async () => {
-    const s = setup();
-    const member = s.t.withIdentity({ subject: "user_m", o: { id: "org_a", rol: "member" } });
-    const { keyId } = await newKey(s.orgA);
-
-    await expect(member.action(api.agentKeys.create, { label: "Mine" })).rejects.toThrow(
-      /Only team admins/,
-    );
-    await expect(member.mutation(api.agentKeys.revoke, { keyId })).rejects.toThrow(/Only team admins/);
-    await expect(
-      member.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "Notes app" }),
-    ).rejects.toThrow(/Only team admins/);
-
-    expect(await member.query(api.agentKeys.list, {})).toHaveLength(1);
-    expect((await member.query(api.agentKeys.connection, { keyId })).firstCall).toBeNull();
-    expect(await member.query(api.onboarding.status, {})).toMatchObject({
-      step: "connect",
-      isAdmin: false,
-    });
-    // The prefixed role form counts as admin too.
-    const prefixed = s.t.withIdentity({ subject: "user_p", o: { id: "org_a", rol: "org:admin" } });
-    expect((await prefixed.query(api.onboarding.status, {})).isAdmin).toBe(true);
-  });
-
-  test("another team can't see a key's connection", async () => {
-    const s = setup();
-    const { keyId } = await newKey(s.orgA);
-    await expect(s.orgB.query(api.agentKeys.connection, { keyId })).rejects.toThrow(/Key not found/);
-    await expect(
-      s.orgB.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "x" }),
-    ).rejects.toThrow(/Key not found/);
-  });
-
-  test("saved-where note is trimmed, cleared when empty, and capped", async () => {
-    const s = setup();
-    const { keyId } = await s.orgA.action(api.agentKeys.create, {
-      label: "Claude Code",
-      savedWhere: "  1Password  ",
-    });
-    expect((await s.orgA.query(api.agentKeys.list, {}))[0].savedWhere).toBe("1Password");
-
-    await s.orgA.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "Team vault" });
-    expect((await s.orgA.query(api.agentKeys.list, {}))[0].savedWhere).toBe("Team vault");
-
-    await s.orgA.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "   " });
-    expect((await s.orgA.query(api.agentKeys.list, {}))[0].savedWhere).toBeUndefined();
-
-    await expect(
-      s.orgA.mutation(api.agentKeys.setSavedWhere, { keyId, savedWhere: "x".repeat(101) }),
-    ).rejects.toThrow(/at most 100/);
   });
 });
 

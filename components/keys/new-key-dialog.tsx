@@ -40,7 +40,7 @@ function errorText(err: unknown, fallback: string) {
   return err instanceof ConvexError ? String(err.data) : fallback
 }
 
-type Created = { label: string; rawKey: string; keyId: Id<"agentKeys"> }
+export type Created = { label: string; rawKey: string; keyId: Id<"agentKeys"> }
 
 /** Step 1: name the agent. Builds "Claude Code on Uzair's Mac" so the mark comes out right. */
 function NameStep({ onCreated, onCancel }: { onCreated: (c: Created) => void; onCancel: () => void }) {
@@ -293,4 +293,4 @@ function NewKeyDialog({ trigger }: { trigger: (open: () => void) => React.ReactN
   )
 }
 
-export { NewKeyDialog }
+export { NewKeyDialog, RevealStep }

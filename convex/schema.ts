@@ -69,6 +69,10 @@ export default defineSchema({
     revokedAt: v.optional(v.number()),
     // Optional note from the new key dialog ("1Password, Team Brain vault").
     savedWhere: v.optional(v.string()),
+    // Set on the key a rotation replaces: it keeps working until this time.
+    retireAt: v.optional(v.number()),
+    // Set on the key a rotation issued: the key it replaced.
+    rotatedFromId: v.optional(v.id("agentKeys")),
     // The key's first successful MCP call, written once. Onboarding step 3
     // waits for it.
     firstCall: v.optional(

@@ -25,3 +25,10 @@ export function shortPersonName(
   if (first && last) return `${first} ${last.charAt(0).toUpperCase()}.`
   return first || last || fallback || "Team member"
 }
+
+/** "Retires in 5 h" for a key a rotation is phasing out. */
+export function retiresLabel(retireAt: number, now: number) {
+  const diff = Math.max(0, retireAt - now)
+  if (diff < HOUR) return `retires in ${Math.max(1, Math.ceil(diff / MINUTE))} min`
+  return `retires in ${Math.ceil(diff / HOUR)} h`
+}
