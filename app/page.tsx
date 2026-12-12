@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 }
 
 const installCommand =
-  "claude mcp add --transport http team-brain https://teambrain.dev/mcp"
+  "claude mcp add --transport http team-brain https://teambrain.app/api/mcp"
 
 const heroButton = "h-10.5 px-4.5 text-[15px]"
 

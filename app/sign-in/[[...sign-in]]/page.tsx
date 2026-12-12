@@ -28,7 +28,7 @@ export default function SignInPage() {
           <div className="mt-6">
             {/* Clerk reads the URL; cacheComponents needs it inside Suspense. */}
             <Suspense>
-              <SignIn appearance={authAppearance} />
+              <SignIn appearance={authAppearance} fallbackRedirectUrl="/memories" />
             </Suspense>
           </div>
         </main>

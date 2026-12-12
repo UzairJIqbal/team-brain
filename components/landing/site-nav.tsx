@@ -59,6 +59,9 @@ function SiteNav() {
             </Link>
           </Show>
           <Show when="signed-in">
+            <Link href="/memories" className={navItem}>
+              Open dashboard
+            </Link>
             <UserButton />
           </Show>
         </Suspense>
