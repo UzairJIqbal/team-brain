@@ -177,6 +177,8 @@ function Catalog() {
     hrefFor: (id: string) => hrefWith({ m: id }),
     onClose: closeCard,
     onDeleted: closeCard,
+    // The old card leaves the grid; its replacement shows it under "Replaced this card".
+    onReplaced: (id: string) => replace({ m: id }),
   }
 
   return (
