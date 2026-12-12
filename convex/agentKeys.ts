@@ -16,6 +16,8 @@ type McpTool = Infer<typeof mcpTool>;
 
 const KEYS_LIST_MAX = 100;
 const LAST_USED_RESOLUTION_MS = 60_000;
+// How long a rotated-out key keeps working, so the agent can be reconfigured.
+const ROTATION_GRACE_MS = 24 * 60 * 60 * 1000;
 
 const publicKey = v.object({
   _id: v.id("agentKeys"),
@@ -25,6 +27,7 @@ const publicKey = v.object({
   createdBy: v.string(),
   lastUsedAt: v.optional(v.number()),
   revokedAt: v.optional(v.number()),
+  retireAt: v.optional(v.number()),
   savedWhere: v.optional(v.string()),
 });
 
@@ -59,6 +62,7 @@ export const list = query({
       createdBy: k.createdBy,
       lastUsedAt: k.lastUsedAt,
       revokedAt: k.revokedAt,
+      retireAt: k.retireAt,
       savedWhere: k.savedWhere,
     }));
   },
@@ -107,6 +111,53 @@ export const insert = internalMutation({
       keyPrefix: args.keyPrefix,
       keyHash: args.keyHash,
       createdBy: userId,
+    });
+  },
+});
+
+// Dashboard: replace a key. The new key keeps the old one's label; the old one
+// keeps working for a day, then fails like a revoked key. Admins only.
+export const rotate = action({
+  args: { keyId: v.id("agentKeys") },
+  returns: v.object({ keyId: v.id("agentKeys"), rawKey: v.string(), keyPrefix: v.string() }),
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const { rawKey, keyPrefix } = generateRawKey();
+    const keyHash = await hashKey(rawKey);
+    const keyId: Id<"agentKeys"> = await ctx.runMutation(internal.agentKeys.insertRotated, {
+      oldKeyId: args.keyId,
+      keyPrefix,
+      keyHash,
+    });
+    return { keyId, rawKey, keyPrefix };
+  },
+});
+
+// Called by `rotate`. Issues the new key and schedules the old one's
+// retirement in one transaction.
+export const insertRotated = internalMutation({
+  args: { oldKeyId: v.id("agentKeys"), keyPrefix: v.string(), keyHash: v.string() },
+  returns: v.id("agentKeys"),
+  handler: async (ctx, args) => {
+    const { orgId, userId } = await requireAdmin(ctx);
+    const old = await ctx.db.get(args.oldKeyId);
+    if (old === null || old.orgId !== orgId) {
+      throw new ConvexError("Key not found");
+    }
+    if (old.revokedAt !== undefined || (old.retireAt !== undefined && old.retireAt <= Date.now())) {
+      throw new ConvexError("This key is already revoked.");
+    }
+    if (old.retireAt !== undefined) {
+      throw new ConvexError("This key is already being rotated.");
+    }
+    await ctx.db.patch(old._id, { retireAt: Date.now() + ROTATION_GRACE_MS });
+    return await ctx.db.insert("agentKeys", {
+      orgId,
+      label: old.label,
+      keyPrefix: args.keyPrefix,
+      keyHash: args.keyHash,
+      createdBy: userId,
+      rotatedFromId: old._id,
     });
   },
 });
@@ -207,11 +258,15 @@ export async function requireAgentKey(ctx: MutationCtx, keyHash: string): Promis
     .query("agentKeys")
     .withIndex("by_keyHash", (q) => q.eq("keyHash", keyHash))
     .unique();
-  if (key === null || key.revokedAt !== undefined) {
+  const now = Date.now();
+  if (
+    key === null ||
+    key.revokedAt !== undefined ||
+    (key.retireAt !== undefined && key.retireAt <= now)
+  ) {
     throw new ConvexError("Invalid or revoked agent key");
   }
   // Throttled so a busy agent doesn't contend on its key document.
-  const now = Date.now();
   if (key.lastUsedAt === undefined || now - key.lastUsedAt > LAST_USED_RESOLUTION_MS) {
     await ctx.db.patch(key._id, { lastUsedAt: now });
   }

@@ -19,7 +19,7 @@ const tabs: { name: string; href?: string }[] = [
   { name: "Memories", href: "/memories" },
   { name: "Recall" },
   { name: "Agents and keys", href: "/keys" },
-  { name: "Connect" },
+  { name: "Connect", href: "/connect" },
   { name: "Eval" },
 ]
 

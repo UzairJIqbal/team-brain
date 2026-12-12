@@ -29,13 +29,13 @@ export function isAdmin(caller: OrgCaller): boolean {
   return caller.role === "admin";
 }
 
-// Creating, revoking and annotating agent keys is for team admins only.
+// Creating, rotating, revoking and annotating agent keys is for team admins only.
 export async function requireAdmin(
   ctx: QueryCtx | MutationCtx | ActionCtx,
 ): Promise<OrgCaller> {
   const caller = await requireOrg(ctx);
   if (!isAdmin(caller)) {
-    throw new ConvexError("Only team admins can create or revoke agent keys.");
+    throw new ConvexError("Only team admins can manage agent keys.");
   }
   return caller;
 }

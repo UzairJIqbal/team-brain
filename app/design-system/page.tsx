@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
-import { ConnectTabs } from "./connect-tabs"
+import { ConnectTabs } from "@/components/connect/connect-tabs"
 import { MemoryCardStates } from "./memory-card-states"
 import { MemoryDetailSheet } from "./memory-detail-sheet"
 import { NewKeyDialog } from "./new-key-dialog"
@@ -280,7 +280,9 @@ export default function DesignSystemPage() {
         </Section>
 
         <Section title="Tabs and code">
-          <ConnectTabs />
+          <div className="max-w-[720px]">
+            <ConnectTabs />
+          </div>
         </Section>
 
         <Section title="Dialog and sheet">
