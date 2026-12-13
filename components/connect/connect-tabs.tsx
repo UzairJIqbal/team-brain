@@ -2,8 +2,7 @@
 
 import { CodeBlock, CodeToken } from "@/components/tb/code-block"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-
-const MCP_URL = "https://teambrain.app/api/mcp"
+import { MCP_URL } from "@/lib/site"
 
 const clients = [
   {

@@ -1,11 +1,13 @@
-// Sample numbers from the design. Replace with the real eval run before publishing.
+import { landingLinks } from "@/components/landing/site-nav"
+
+// Numbers from eval/runs/2026-12-13-sonnet-5-5.md (30 frozen tasks, Claude Sonnet 5.5).
 const stats = [
-  { before: "18", after: "6", caption: "repeated mistakes across 40 paired tasks" },
-  { before: "45%", after: "15%", caption: "task failure rate, same model, same tasks" },
-  { after: "p = 0.003", caption: "paired McNemar test (13 fixed, 1 broken)" },
+  { before: "16", after: "5", caption: "repeated mistakes across 30 paired tasks" },
+  { before: "53%", after: "17%", caption: "repeat-mistake rate, same model, same tasks" },
+  { after: "p = 0.003", caption: "paired McNemar test (11 fixed, 0 made worse)" },
 ]
 
-/** "Does it actually help?" headline numbers, clearly labelled as sample data. */
+/** "Does it actually help?" headline numbers, from a single recorded run. */
 function EvalProof() {
   return (
     <section id="eval" aria-labelledby="eval-heading" className="scroll-mt-6">
@@ -13,9 +15,6 @@ function EvalProof() {
         <h2 id="eval-heading" className="type-h2">
           Does it actually help? We measured.
         </h2>
-        <span className="rounded-sm border border-dashed border-line-2 px-1.5 py-0.5 font-mono text-[10px] leading-4 text-ink-3">
-          Sample data: replace with your real run
-        </span>
       </div>
       <dl className="mt-2 grid border-y md:grid-cols-3">
         {stats.map((stat) => (
@@ -42,6 +41,13 @@ function EvalProof() {
           </div>
         ))}
       </dl>
+      <p className="mt-3 text-[13px] text-ink-3">
+        One run, one model (Claude Sonnet 5.5), 30 frozen tasks.{" "}
+        <a href={landingLinks.report} rel="noreferrer" className="underline underline-offset-2">
+          Read the full report
+        </a>
+        .
+      </p>
     </section>
   )
 }

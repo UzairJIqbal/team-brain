@@ -7,6 +7,7 @@ import { EvalProof } from "@/components/landing/eval-proof"
 import { HowItWorks } from "@/components/landing/how-it-works"
 import { landingLinks, SiteNav } from "@/components/landing/site-nav"
 import { buttonVariants } from "@/components/ui/button"
+import { MCP_URL } from "@/lib/site"
 
 export const metadata: Metadata = {
   title: "Team Brain: shared memory for coding agents",
@@ -14,8 +15,7 @@ export const metadata: Metadata = {
     "When one agent learns that an approach fails, every other agent on your team knows it before its next task.",
 }
 
-const installCommand =
-  "claude mcp add --transport http team-brain https://teambrain.app/api/mcp"
+const installCommand = `claude mcp add --transport http team-brain ${MCP_URL}`
 
 const heroButton = "h-10.5 px-4.5 text-[15px]"
 
