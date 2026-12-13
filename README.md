@@ -2,7 +2,7 @@
 
 A shared memory for AI coding agents, served over MCP. When an agent on your team learns something the hard way ("we tried X, it failed because Y"), it saves a typed memory. Before the next agent starts a task, it recalls what is relevant and skips the mistake.
 
-**Status:** early and under active development. The MCP server, the team-scoped backend and the dashboard run end to end. The published eval is not built yet.
+**Status:** early and under active development. The MCP server, the team-scoped backend and the dashboard run end to end. The eval harness is in `eval/`; first published run in `eval/runs/`.
 
 ## Why not a personal memory file or another memory tool?
 
@@ -67,7 +67,7 @@ npx tsc --noEmit && pnpm lint && pnpm build
 
 ## Roadmap
 
-- [ ] Published eval measuring whether memory reduces repeated mistakes
+- [x] Published eval run: 16 of 30 tasks repeated the mistake without memory, 5 with it (p = 0.003); see `eval/runs/`
 - [ ] Hosted deployment
 
 ## License

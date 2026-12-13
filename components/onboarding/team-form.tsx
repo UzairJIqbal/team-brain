@@ -14,8 +14,8 @@ import { Input } from "@/components/ui/input"
 
 import { TeamPreview } from "./team-preview"
 
-/** Where "continue" goes. Points at step 2 once the agent key screen exists. */
-export const NEXT_STEP_HREF = "/"
+/** Where "continue" goes: the empty memories catalog, which links on to Keys and Connect. */
+export const NEXT_STEP_HREF = "/memories"
 
 // Clerk caps teams at 5 members here: the creator plus 4 invites.
 const MAX_INVITES = 4

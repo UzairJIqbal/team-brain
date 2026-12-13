@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "convex": "convex dev",
+    "eval": "node eval/run.ts",
     "test": "vitest run"
   },
   "dependencies": {
