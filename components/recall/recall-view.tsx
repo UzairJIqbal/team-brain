@@ -235,7 +235,7 @@ function Playground() {
               aria-label="Task"
               maxLength={QUERY_MAX}
               autoFocus
-              className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
+              className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none focus-visible:outline-none! placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
             />
             <button
               type="submit"
