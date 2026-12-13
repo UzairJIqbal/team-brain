@@ -8,6 +8,7 @@ const isProtectedRoute = createRouteMatcher([
   "/connect(.*)",
   "/recall(.*)",
   "/eval(.*)",
+  "/design-system(.*)",
 ]);
 // Dashboard screens and onboarding steps 2 and 3 read team data, so they need
 // an active team. /onboarding itself (step 1) works with or without one.

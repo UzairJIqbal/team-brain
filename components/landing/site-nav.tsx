@@ -9,8 +9,9 @@ import { buttonVariants } from "@/components/ui/button"
 export const landingLinks = {
   howItWorks: "#how-it-works",
   eval: "#eval",
-  // No docs page yet; point at the steps until there is one.
-  docs: "#how-it-works",
+  // No docs site yet; the README is the docs.
+  docs: "https://github.com/UzairJIqbal/team-brain#readme",
+  report: "https://github.com/UzairJIqbal/team-brain/blob/main/eval/runs/2026-12-13-sonnet-5-5.md",
   github: "https://github.com/UzairJIqbal/team-brain",
   signIn: "/sign-in",
   signUp: "/sign-up",
@@ -36,7 +37,7 @@ function SiteNav() {
         <a href={landingLinks.eval} className={navItem}>
           Eval
         </a>
-        <a href={landingLinks.docs} className={navItem}>
+        <a href={landingLinks.docs} rel="noreferrer" className={navItem}>
           Docs
         </a>
         <a href={landingLinks.github} rel="noreferrer" className={navItem}>
