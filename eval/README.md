@@ -23,13 +23,15 @@ node eval/run.ts seed                  # stores the 30 memories once
 
 # The agent must read the task prompt on stdin, edit files in its working directory,
 # and use ONLY the MCP servers it is given ({mcp} is replaced per condition).
-export EVAL_AGENT_CMD='claude -p --permission-mode acceptEdits --strict-mcp-config {mcp}'
+export EVAL_AGENT_CMD='claude -p --model claude-sonnet-5-5 --permission-mode acceptEdits --allowedTools "mcp__team-brain__*" --strict-mcp-config {mcp}'
 export EVAL_SETTINGS='Claude Code headless, model X, same prompts both conditions'
 node eval/run.ts run --limit 3         # try a few first; the run resumes where it stopped
 node eval/run.ts run
 node eval/run.ts report                # prints the result and writes eval/results/run.import.json
 npx convex run evals:importRunForOrg "$(cat eval/results/run.import.json)"
 ```
+
+In the "with" condition the task directory also gets a `CLAUDE.md` with the install instruction from the Connect page ("call recall before a task, remember after a surprise"), so the run matches a team that followed the install guide. The "without" condition has neither the MCP server nor that file.
 
 The Eval page then shows the run instead of the sample data.
 

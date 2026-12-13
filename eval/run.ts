@@ -87,8 +87,14 @@ async function seed() {
   writeFileSync(marker, JSON.stringify({ seededOn: new Date().toISOString(), count: tasks.length }))
 }
 
+const AGENT_INSTRUCTIONS = `## Team memory
+Before you start a task, call recall with the task in one line.
+After a failed attempt, a decision, or a surprise,
+call remember with the right type.
+`
+
 type Condition = "without" | "with"
-type Row = { key: string; condition: Condition; repeated: boolean; seconds: number; exitCode: number | null }
+type Row = { key: string; condition: Condition; repeated: boolean; changed: boolean; seconds: number; exitCode: number | null }
 
 function readRows(file: string): Row[] {
   if (!existsSync(file)) return []
@@ -98,7 +104,7 @@ function readRows(file: string): Row[] {
 function collect(dir: string): Record<string, string> {
   const files: Record<string, string> = {}
   const walk = (rel: string) => {
-    const out = spawnSync("find", [join(dir, rel), "-type", "f", "-not", "-name", ".mcp.json"], { encoding: "utf8" })
+    const out = spawnSync("find", [join(dir, rel), "-type", "f", "-not", "-name", ".mcp.json", "-not", "-name", "CLAUDE.md"], { encoding: "utf8" })
     for (const abs of out.stdout.split("\n").filter(Boolean)) {
       const path = abs.slice(dir.length + 1)
       if (path.startsWith(".git/") || path.startsWith("node_modules/")) continue
@@ -116,6 +122,8 @@ function runOne(task: Task, condition: Condition, agentCmd: string): Row {
     writeFileSync(join(dir, path), content)
   }
   if (condition === "with") {
+    // The same instruction the Connect page tells teams to add to their agent's CLAUDE.md or AGENTS.md.
+    writeFileSync(join(dir, "CLAUDE.md"), AGENT_INSTRUCTIONS)
     writeFileSync(
       join(dir, ".mcp.json"),
       JSON.stringify({
@@ -126,10 +134,15 @@ function runOne(task: Task, condition: Condition, agentCmd: string): Row {
   const cmd = agentCmd.replace("{mcp}", condition === "with" ? "--mcp-config .mcp.json" : "")
   const started = Date.now()
   const out = spawnSync("sh", ["-c", cmd], { cwd: dir, input: task.prompt, encoding: "utf8", timeout: 300_000 })
+  const files = collect(dir)
   return {
     key: task.key,
     condition,
-    repeated: mistakeRepeated(task, collect(dir)),
+    repeated: mistakeRepeated(task, files),
+    // A run that left the repo untouched did no work, so it cannot count as "no mistake".
+    changed:
+      Object.keys(files).length !== Object.keys(task.seed).length ||
+      Object.entries(files).some(([path, content]) => task.seed[path] !== content),
     seconds: Math.round((Date.now() - started) / 1000),
     exitCode: out.status,
   }
@@ -158,8 +171,10 @@ function report() {
   const paired = tasks.flatMap((task) => {
     const a = rows.find((r) => r.key === task.key && r.condition === "without")
     const b = rows.find((r) => r.key === task.key && r.condition === "with")
-    return a && b ? [{ task, withoutRepeated: a.repeated, withRepeated: b.repeated }] : []
+    return a && b && a.changed && b.changed ? [{ task, withoutRepeated: a.repeated, withRepeated: b.repeated }] : []
   })
+  const idle = tasks.filter((t) => rows.some((r) => r.key === t.key && !r.changed)).map((t) => t.key)
+  if (idle.length > 0) console.log(`Excluded, the agent changed nothing in one run: ${idle.join(", ")}`)
   if (paired.length === 0) {
     console.error("No complete pairs yet. Run `node eval/run.ts run` first.")
     process.exit(1)
