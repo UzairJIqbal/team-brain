@@ -2,7 +2,18 @@
 
 A shared memory for AI coding agents, served over MCP. When an agent on your team learns something the hard way ("we tried X, it failed because Y"), it saves a typed memory. Before the next agent starts a task, it recalls what is relevant and skips the mistake.
 
-**Status:** early and under active development. The MCP server, the team-scoped backend and the dashboard run end to end. The eval harness is in `eval/`; first published run in `eval/runs/`.
+**Live demo: https://team-brain-mauve.vercel.app**
+
+**Result:** on 30 frozen tasks with Claude Sonnet 5.5, agents repeated a known mistake 53% of the time without Team Brain and 17% with it (McNemar p = 0.003; 11 tasks fixed, none made worse). One run, one model; caveats and per-task results are in [`eval/runs/`](eval/runs/2026-12-13-sonnet-5-5.md).
+
+**Status:** the MCP server, the team-scoped backend, the dashboard and the eval harness all run end to end. The hosted demo uses Clerk development keys, so sign-in shows a "Development mode" label.
+
+Connect Claude Code to the hosted demo (create a key on **Keys** first):
+
+```bash
+claude mcp add --transport http team-brain https://team-brain-mauve.vercel.app/api/mcp \
+  --header "Authorization: Bearer <your key>"
+```
 
 ## Why not a personal memory file or another memory tool?
 
